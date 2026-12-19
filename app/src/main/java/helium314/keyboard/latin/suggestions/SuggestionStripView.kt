@@ -503,25 +503,52 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
     }
 
+    private var dictationState = helium314.keyboard.latin.whisper.WhisperManager.RecordingState.IDLE
+    private var dictationModelReady = false
+    private var dictationIndicatorApplied = false
+
     fun updateVoiceKey() {
         val show = Settings.getValues().mShowsVoiceInputKey
         toolbar.findViewWithTag<View>(ToolbarKey.VOICE)?.isVisible = show
         pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE)?.isVisible = show
+        updateDictationIndicator()
     }
 
     fun updateWhisperState(state: helium314.keyboard.latin.whisper.WhisperManager.RecordingState) {
-        val voiceKey = toolbar.findViewWithTag<View>(ToolbarKey.VOICE)
-            ?: pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE)
-        when (state) {
-            helium314.keyboard.latin.whisper.WhisperManager.RecordingState.RECORDING -> {
-                voiceKey?.setBackgroundColor(Color.parseColor("#CC0000"))
+        dictationState = state
+        updateDictationIndicator()
+    }
+
+    fun updateModelReady(ready: Boolean) {
+        dictationModelReady = ready
+        updateDictationIndicator()
+    }
+
+    private fun updateDictationIndicator() {
+        val voiceKeys = listOfNotNull(
+            toolbar.findViewWithTag<View>(ToolbarKey.VOICE),
+            pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE),
+        )
+        val recording = dictationState == helium314.keyboard.latin.whisper.WhisperManager.RecordingState.RECORDING
+        val transcribing = dictationState == helium314.keyboard.latin.whisper.WhisperManager.RecordingState.TRANSCRIBING
+        val (fill, stroke, label) = when {
+            recording -> Triple("#FFD32F2F", "#FFD32F2F", R.string.dictation_mic_recording)
+            transcribing -> Triple("#33F9A825", "#FFF9A825", R.string.dictation_mic_processing)
+            dictationModelReady -> Triple("#332E7D32", "#FF2E7D32", R.string.dictation_mic_ready)
+            else -> Triple(null, null, R.string.dictation_mic_not_ready)
+        }
+        voiceKeys.forEach { key ->
+            if (fill == null || stroke == null) {
+                if (dictationIndicatorApplied) key.background = null
+            } else {
+                key.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor(fill))
+                    setStroke(2.dpToPx(resources), Color.parseColor(stroke))
+                }
+                dictationIndicatorApplied = true
             }
-            helium314.keyboard.latin.whisper.WhisperManager.RecordingState.TRANSCRIBING -> {
-                voiceKey?.setBackgroundColor(Color.parseColor("#FF8800"))
-            }
-            helium314.keyboard.latin.whisper.WhisperManager.RecordingState.IDLE -> {
-                voiceKey?.background = null
-            }
+            key.contentDescription = context.getString(label)
         }
     }
 
@@ -543,6 +570,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         toolbarExpandKey.setOnClickListener(if (hideToolbarKeys || !toolbarIsExpandable) null else this)
         pinnedKeys.visibility = if (hideToolbarKeys) GONE else suggestionsStrip.visibility
         isExternalSuggestionVisible = false
+        updateDictationIndicator()
     }
 
     private fun addKeyToPinnedKeys(pinnedKey: ToolbarKey) {

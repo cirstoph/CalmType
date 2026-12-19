@@ -13,12 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/**
- * Download state of the local model, shared by every screen that shows it (settings home card,
- * Whisper screen, welcome wizard) so a download started in one place is visible in the others.
- */
 object ModelDownloadManager {
-
     sealed interface State {
         data object Missing : State
         data class Downloading(val progress: Float) : State
@@ -29,7 +24,6 @@ object ModelDownloadManager {
     var state: State by mutableStateOf(State.Missing)
         private set
 
-    /** True after an update removed the previous model: the UI says why a download is needed again. */
     var redownloadNeeded: Boolean by mutableStateOf(false)
         private set
 
@@ -55,7 +49,6 @@ object ModelDownloadManager {
             if (ok) {
                 app.prefs().edit { putBoolean(Settings.PREF_MODEL_REDOWNLOAD, false) }
                 redownloadNeeded = false
-                ModelKeepAliveService.sync(app)
             }
         }
     }
@@ -65,6 +58,5 @@ object ModelDownloadManager {
         SherpaModelManager(app).deleteModel()
         ParakeetHolder.release()
         state = State.Missing
-        ModelKeepAliveService.sync(app)
     }
 }

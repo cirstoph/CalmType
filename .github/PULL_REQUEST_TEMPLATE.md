@@ -1,10 +1,12 @@
 **What changes for the user**
 
-**How you tested it** (phone, Android version, engine)
+**How you tested it** (phone, Android version, local Parakeet engine)
 
 - [ ] One topic in this PR
-- [ ] No dictated text in logs, toasts or crash reports
+- [ ] No dictated text in logs, toasts, or crash reports
 - [ ] No secret or API key in the diff
-- [ ] Unit tests pass (`./gradlew :app:testDebugUnitTest --tests "helium314.keyboard.latin.whisper.*"`)
+- [ ] No cloud, AI-action, voice-order, keep-alive, or updater code reintroduced
+- [ ] Unit tests pass (`./gradlew testDebugUnitTest`)
+- [ ] Microphone and cursor behavior tested on a physical device, or explicitly marked untested
 
 See [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md).

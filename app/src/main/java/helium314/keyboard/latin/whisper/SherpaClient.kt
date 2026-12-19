@@ -70,25 +70,19 @@ class SherpaClient(modelDir: File) {
         recognizer.release()
     }
 
-    private class ModelFiles(dir: File) {
+    private class ModelFiles(private val dir: File) {
         val encoder = File(dir, "encoder.int8.onnx")
         val decoder = File(dir, "decoder.int8.onnx")
         val joiner = File(dir, "joiner.int8.onnx")
         val tokens = File(dir, "tokens.txt")
 
-        fun requireAll() {
-            val missing = listOf(encoder, decoder, joiner, tokens).filterNot { it.exists() }
-            require(missing.isEmpty()) {
-                "Missing Parakeet model files: ${missing.joinToString { it.name }}"
-            }
-        }
+        fun requireAll() = ParakeetModel.requireComplete(dir)
     }
 
     companion object {
-        const val MODEL_DIR_NAME = "sherpa-parakeet-ultra"
-
-        /** Model folders of earlier releases, deleted at startup to give the 640 MB back. */
-        val LEGACY_MODEL_DIR_NAMES = listOf("sherpa-parakeet-v3")
+        const val MODEL_DIR_NAME = ParakeetModel.DIR_NAME
+        val MODEL_FILE_SIZES = ParakeetModel.FILE_SIZES
+        val LEGACY_MODEL_DIR_NAMES = ParakeetModel.LEGACY_DIR_NAMES
         private const val VAD_ASSET = "silero_vad.onnx"
 
         /** Silero VAD bundled in assets (MIT). Null when it cannot load: live text then degrades gracefully. */
@@ -115,13 +109,6 @@ class SherpaClient(modelDir: File) {
             null
         }
 
-        fun isModelInstalled(parentDir: File): Boolean {
-            val dir = File(parentDir, MODEL_DIR_NAME)
-            return dir.isDirectory &&
-                File(dir, "encoder.int8.onnx").exists() &&
-                File(dir, "decoder.int8.onnx").exists() &&
-                File(dir, "joiner.int8.onnx").exists() &&
-                File(dir, "tokens.txt").exists()
-        }
+        fun isModelInstalled(parentDir: File): Boolean = ParakeetModel.isInstalled(parentDir)
     }
 }

@@ -2,7 +2,7 @@ import com.android.build.api.variant.ApplicationVariant
 import java.util.Properties
 
 // Release signing: secrets live in keystore.properties at the repo root (gitignored), never here.
-// storeFile=whisperboard-release.jks  storePassword=...  keyAlias=whisperboard  keyPassword=...
+// storeFile=calmtype-release.jks  storePassword=...  keyAlias=calmtype  keyPassword=...
 val keystoreProperties = Properties().also { props ->
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { props.load(it) }
@@ -19,11 +19,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "helium314.keyboard"
+        applicationId = "app.calmtype.keyboard"
         minSdk = 21
         targetSdk = 35
-        versionCode = 31100
-        versionName = "3.11"
+        versionCode = 10000
+        versionName = "1.0.0"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
@@ -75,7 +75,7 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".debug"
         }
-        base.archivesBaseName = "WhisperBoard_" + defaultConfig.versionName
+        base.archivesBaseName = "CalmType_" + defaultConfig.versionName
         // got a little too big for GitHub after some dependency upgrades, so we remove the largest dictionary
         androidComponents.onVariants { variant: ApplicationVariant ->
             if (variant.buildType == "debug") {
@@ -138,9 +138,6 @@ android {
 dependencies {
     // sherpa-onnx 2.0.4 — moteur Parakeet Ultra (Parakeet TDT v3 post-entraîné), multilingue
     implementation(files("libs/sherpa-onnx-2.0.4.aar"))
-
-    // deepgram streaming (WebSocket)
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // androidx
     implementation("androidx.core:core-ktx:1.16.0") // 1.17 requires SDK 36

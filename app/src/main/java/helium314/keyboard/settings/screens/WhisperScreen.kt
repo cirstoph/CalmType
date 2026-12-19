@@ -2,18 +2,36 @@
 package helium314.keyboard.settings.screens
 
 import android.content.Context
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import helium314.keyboard.latin.R
@@ -22,20 +40,17 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.BackButton
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.whisper.ModelDownloadManager
-import helium314.keyboard.latin.whisper.TranscriptionMode
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.preferences.ListPreference
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WhisperSettingsScreen(onClickBack: () -> Unit) {
     Scaffold(
         topBar = {
-            @OptIn(ExperimentalMaterial3Api::class)
             TopAppBar(
                 title = { Text(stringResource(R.string.whisper_settings_title)) },
-                navigationIcon = {
-                    BackButton(onClickBack)
-                }
+                navigationIcon = { BackButton(onClickBack) }
             )
         }
     ) { padding ->
@@ -44,163 +59,36 @@ fun WhisperSettingsScreen(onClickBack: () -> Unit) {
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
         ) {
-            TranscriptionModeSelector()
-            DeepgramApiKeyField()
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            GeminiApiKeyField()
-
+            ParakeetModelCard()
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             LanguageSelector()
-
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             MicButtonModeSelector()
-
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             TextCleanupSection()
-
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "Local model",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-            ParakeetModelCard()
-            KeepModelLoadedRow()
         }
-    }
-}
-
-@Composable
-private fun TranscriptionModeSelector() {
-    val context = LocalContext.current
-    val prefs = context.prefs()
-    val modes = TranscriptionMode.entries
-    val labels = listOf(
-        stringResource(R.string.whisper_mode_local),
-        stringResource(R.string.whisper_mode_cloud),
-        stringResource(R.string.whisper_mode_auto)
-    )
-    var selected by remember {
-        mutableStateOf(
-            TranscriptionMode.fromPref(
-                prefs.getString(Settings.PREF_TRANSCRIPTION_MODE, Defaults.PREF_TRANSCRIPTION_MODE)!!
-            )
-        )
-    }
-
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(
-            text = stringResource(R.string.whisper_mode_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = stringResource(R.string.whisper_mode_description),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(8.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            modes.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = selected == mode,
-                    onClick = {
-                        selected = mode
-                        prefs.edit { putString(Settings.PREF_TRANSCRIPTION_MODE, mode.name.lowercase()) }
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index, modes.size)
-                ) {
-                    Text(labels[index], style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeepgramApiKeyField() {
-    val context = LocalContext.current
-    val prefs = context.prefs()
-    val mode = TranscriptionMode.fromPref(
-        prefs.getString(Settings.PREF_TRANSCRIPTION_MODE, Defaults.PREF_TRANSCRIPTION_MODE)!!
-    )
-
-    // Only show if cloud or auto mode
-    if (mode == TranscriptionMode.LOCAL) return
-
-    var apiKey by remember {
-        mutableStateOf(prefs.getString(Settings.PREF_DEEPGRAM_API_KEY, "") ?: "")
-    }
-
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        OutlinedTextField(
-            value = apiKey,
-            onValueChange = { newValue ->
-                apiKey = newValue
-                prefs.edit { putString(Settings.PREF_DEEPGRAM_API_KEY, newValue.trim()) }
-            },
-            label = { Text(stringResource(R.string.whisper_deepgram_api_key)) },
-            supportingText = { Text(stringResource(R.string.whisper_deepgram_api_key_hint)) },
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
-@Composable
-private fun GeminiApiKeyField() {
-    val context = LocalContext.current
-    val prefs = context.prefs()
-
-    var apiKey by remember {
-        mutableStateOf(prefs.getString(Settings.PREF_GEMINI_API_KEY, "") ?: "")
-    }
-
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(
-            text = stringResource(R.string.gemini_settings_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Spacer(Modifier.height(4.dp))
-        OutlinedTextField(
-            value = apiKey,
-            onValueChange = { newValue ->
-                apiKey = newValue
-                prefs.edit { putString(Settings.PREF_GEMINI_API_KEY, newValue.trim()) }
-            },
-            label = { Text(stringResource(R.string.gemini_api_key)) },
-            supportingText = { Text(stringResource(R.string.gemini_api_key_hint)) },
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
 
 @Composable
 private fun LanguageSelector() {
-    val context = LocalContext.current
-    val prefs = context.prefs()
-    val items = listOf("fr", "en", "nl", "de", "auto")
-    val labels = listOf("Francais", "English", "Nederlands", "Deutsch", "Auto-detect")
+    val prefs = LocalContext.current.prefs()
+    val items = listOf("auto", "de", "en", "fr", "nl")
+    val labels = listOf("Auto", "DE", "EN", "FR", "NL")
     var selected by remember {
-        mutableStateOf(
-            prefs.getString(Settings.PREF_WHISPER_LANGUAGE, Defaults.PREF_WHISPER_LANGUAGE)!!
-        )
+        mutableStateOf(prefs.getString(Settings.PREF_WHISPER_LANGUAGE, Defaults.PREF_WHISPER_LANGUAGE)!!)
     }
-
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(
             text = stringResource(R.string.whisper_language_title),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.dictation_language_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -213,7 +101,7 @@ private fun LanguageSelector() {
                     },
                     shape = SegmentedButtonDefaults.itemShape(index, items.size)
                 ) {
-                    Text(labels[index], style = MaterialTheme.typography.labelSmall)
+                    Text(labels[index], style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -223,11 +111,11 @@ private fun LanguageSelector() {
 fun createWhisperSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_WHISPER_LANGUAGE, R.string.whisper_language_title) {
         val items = listOf(
-            "Francais" to "fr",
-            "English" to "en",
-            "Nederlands" to "nl",
-            "Deutsch" to "de",
             "Auto-detect" to "auto",
+            "Deutsch" to "de",
+            "English" to "en",
+            "Français" to "fr",
+            "Nederlands" to "nl",
         )
         ListPreference(it, items, Defaults.PREF_WHISPER_LANGUAGE)
     },
@@ -239,16 +127,16 @@ private fun ParakeetModelCard() {
     LaunchedEffect(Unit) { ModelDownloadManager.refresh(context) }
     val isInstalled = ModelDownloadManager.state is ModelDownloadManager.State.Installed
     val sizeMB = ModelDownloadManager.sizeMB(context)
-
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isInstalled)
+            containerColor = if (isInstalled) {
                 MaterialTheme.colorScheme.primaryContainer
-            else
+            } else {
                 MaterialTheme.colorScheme.surfaceVariant
+            }
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -258,12 +146,9 @@ private fun ParakeetModelCard() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Parakeet Ultra", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "Parakeet Ultra",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = "Multilingual (FR, EN, ES, DE, IT and 20 more), Parakeet TDT v3 post-trained by Moondream",
+                        text = stringResource(R.string.dictation_model_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

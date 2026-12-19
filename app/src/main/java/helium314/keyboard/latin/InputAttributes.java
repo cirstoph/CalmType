@@ -102,7 +102,7 @@ public final class InputAttributes {
                 || InputTypeUtils.isEmailVariation(variation)
                 || hasNoMicrophoneKeyOption()
                 || !RichInputMethodManager.isInitialized(); // avoid crash when only using spell checker
-                // WhisperBoard: removed isShortcutImeReady check — we handle voice input locally
+                // CalmType: removed isShortcutImeReady check — we handle voice input locally
         mShouldShowVoiceInputKey = !noMicrophone;
 
         mDisableGestureFloatingPreviewText = InputAttributes.inPrivateImeOptions(

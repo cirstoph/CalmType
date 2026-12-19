@@ -23,10 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.whisper.DictationPrefs
 import helium314.keyboard.latin.whisper.ModelDownloadManager
 import helium314.keyboard.latin.whisper.ModelDownloadManager.State
-import helium314.keyboard.latin.whisper.TranscriptionMode
 
 /** Progress, error and buttons of the local model download, shared by every screen that offers it. */
 @Composable
@@ -78,7 +76,6 @@ fun ModelCard() {
     LaunchedEffect(Unit) { ModelDownloadManager.refresh(context) }
     val state = ModelDownloadManager.state
     if (state is State.Installed) return
-    if (DictationPrefs(context).transcriptionMode == TranscriptionMode.CLOUD) return
     val redownload = ModelDownloadManager.redownloadNeeded
     val sizeMB = ModelDownloadManager.sizeMB(context).toInt()
 

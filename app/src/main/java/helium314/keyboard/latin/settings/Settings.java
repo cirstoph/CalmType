@@ -179,18 +179,12 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_TOOLBAR_MODE = "toolbar_mode";
     public static final String PREF_TOOLBAR_HIDING_GLOBAL = "toolbar_hiding_global";
 
-    // Whisper
     public static final String PREF_WHISPER_LANGUAGE = "whisper_language";
-    public static final String PREF_TRANSCRIPTION_MODE = "transcription_mode";
-    public static final String PREF_DEEPGRAM_API_KEY = "deepgram_api_key";
-    public static final String PREF_GEMINI_API_KEY = "gemini_api_key";
-    public static final String PREF_UPDATE_CHECK_AUTO = "update_check_auto";
     public static final String PREF_MIC_BUTTON_MODE = "mic_button_mode";
     public static final String PREF_DICTATION_VOICE_COMMANDS = "dictation_voice_commands";
     public static final String PREF_DICTATION_REMOVE_FILLERS = "dictation_remove_fillers";
     public static final String PREF_DICTATION_REPLACEMENTS = "dictation_replacements";
     public static final String PREF_DICTATION_LIVE_TEXT = "dictation_live_text";
-    public static final String PREF_KEEP_MODEL_LOADED = "dictation_keep_model_loaded";
     public static final String PREF_MODEL_REDOWNLOAD = "dictation_model_redownload";
 
     // Emoji

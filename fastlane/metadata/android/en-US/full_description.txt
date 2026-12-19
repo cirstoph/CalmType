@@ -1,14 +1,13 @@
-WhisperBoard is a full Android keyboard (based on HeliBoard) with a mic button that transcribes your voice on the phone itself, using NVIDIA Parakeet through sherpa-onnx. Nothing leaves the device unless you opt into the cloud engine.
+CalmType is a simple Android keyboard with fast, private dictation on your device.
 
 Features:
 <ul>
-  <li>On-device speech recognition in 25 European languages, detected automatically, with punctuation</li>
-  <li>Live text while you speak</li>
-  <li>Spoken punctuation ("new line", "point d'interrogation"), hesitations removed, your own word replacements</li>
-  <li>Voice orders: say "send" to press Send or Enter, "cancel" to take the dictation back</li>
-  <li>Voice input for other keyboards: their mic key hands over to WhisperBoard and comes back by itself</li>
-  <li>Optional cloud engine (Deepgram) and AI actions (Gemini) with your own keys</li>
-  <li>Everything HeliBoard offers: layouts, dictionaries, autocorrect, glide typing, themes, clipboard history</li>
+  <li>Continuous live text at the cursor while you speak</li>
+  <li>On-device Parakeet Ultra recognition in 25 languages, including German</li>
+  <li>Green ready indicator, red listening indicator, and amber transcription indicator</li>
+  <li>Tap or hold the mic button; keep typing between dictated phrases</li>
+  <li>Spoken punctuation, filler removal, and optional word replacements</li>
+  <li>No cloud transcription, accounts, ads, or telemetry</li>
 </ul>
 
-The speech model (about 640 MB) is downloaded once from the settings. A phone with 4 GB of RAM or more is recommended.
+The speech model is downloaded once from the settings. Audio never leaves your phone during dictation. CalmType is based on HeliBoard and WhisperBoard and is distributed under GPL-3.0.

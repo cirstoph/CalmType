@@ -139,6 +139,10 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         return mIC != null;
     }
 
+    public String getComposingText() {
+        return mComposingText.toString();
+    }
+
     /**
      * Returns whether or not the underlying InputConnection is slow. When true, we want to avoid
      * calling InputConnection methods that trigger an IPC round-trip (e.g., getTextAfterCursor).

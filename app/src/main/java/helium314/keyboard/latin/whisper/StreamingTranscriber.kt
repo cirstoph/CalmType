@@ -8,55 +8,41 @@ import java.util.concurrent.Executors
 
 private const val TAG = "StreamingTranscriber"
 private const val SAMPLE_RATE = 16000
-private const val PARTIAL_INTERVAL_MS = 1000L
-private const val MIN_PARTIAL_SAMPLES = SAMPLE_RATE * 3 / 2 // 1.5 s of audio before the first live text
+private const val PARTIAL_INTERVAL_MS = 750L
+private const val MIN_PARTIAL_SAMPLES = SAMPLE_RATE
 
-/**
- * Local live dictation on top of the offline Parakeet model.
- *
- * The Silero VAD cuts the microphone stream into speech segments. Each finished segment is
- * transcribed at once and appended to the committed text; while the user is still talking, the
- * open segment is transcribed about once a second and shown as a provisional tail. Without a VAD
- * (asset missing or failed to load) everything is transcribed once at the end, as before.
- *
- * [feed] runs on the audio thread, decoding on one dedicated thread so results stay in order,
- * [onPartial] and the [finish] callback are invoked on that decode thread.
- */
 class StreamingTranscriber(
     private val sherpa: SherpaClient,
     private val vad: Vad?,
     private val livePartials: Boolean,
+    private val language: String,
+    private val onSegment: (String) -> Unit,
     private val onPartial: (String) -> Unit,
 ) {
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "WhisperDecode") }
+    private val executor: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "CalmTypeDecode") }
     private val committed = StringBuilder()
-    private var pending = FloatArray(SAMPLE_RATE * 20)
-    private var pendingCount = 0
-    private var segmentsSeen = 0
+    private val pending = PendingAudioBuffer(SAMPLE_RATE * 20)
     private var lastPartialAt = 0L
     @Volatile private var partialRunning = false
     @Volatile private var finished = false
+    @Volatile private var discarded = false
 
     @Synchronized
     fun feed(samples: FloatArray) {
         if (finished) return
-        append(samples)
+        pending.append(samples)
         val vad = vad ?: return
         vad.acceptWaveform(samples)
-        if (drainSegments(vad)) {
-            pendingCount = 0 // the closed segment and the silence after it are no longer needed
-            return
-        }
+        if (drainSegments(vad)) return
         maybeDecodePartial(vad)
     }
 
-    /** Queues every segment the VAD has closed. Returns true if there was at least one. */
     private fun drainSegments(vad: Vad): Boolean {
         var any = false
         while (!vad.empty()) {
             val audio = vad.front().samples
             vad.pop()
-            segmentsSeen++
+            pending.consume(audio.size)
             any = true
             executor.execute { commitSegment(audio) }
         }
@@ -65,17 +51,19 @@ class StreamingTranscriber(
 
     private fun maybeDecodePartial(vad: Vad) {
         if (!livePartials || !vad.isSpeechDetected()) return
-        if (pendingCount < MIN_PARTIAL_SAMPLES || partialRunning) return
+        if (pending.size < MIN_PARTIAL_SAMPLES || partialRunning) return
         val now = System.currentTimeMillis()
         if (now - lastPartialAt < PARTIAL_INTERVAL_MS) return
         lastPartialAt = now
         partialRunning = true
-        val audio = pending.copyOf(pendingCount)
+        val audio = pending.snapshot()
         executor.execute {
             try {
-                if (finished) return@execute
+                if (finished || discarded) return@execute
                 val live = sherpa.transcribe(audio)
-                if (live.isNotBlank() && !finished) onPartial(join(committedText(), live))
+                if (live.isNotBlank() && !finished && !discarded) {
+                    onPartial(join(committedText(), live))
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Partial decode failed", e)
             } finally {
@@ -85,49 +73,47 @@ class StreamingTranscriber(
     }
 
     private fun commitSegment(audio: FloatArray) {
+        if (discarded) return
         val text = try {
             sherpa.transcribe(audio)
         } catch (e: Exception) {
             Log.w(TAG, "Segment decode failed", e)
             ""
         }
-        if (text.isBlank()) return
-        synchronized(committed) {
-            val joined = TranscriptPostProcessor.joinSegments(committed.toString(), text)
+        if (text.isBlank() || discarded) return
+        val fullText = synchronized(committed) {
+            val joined = TranscriptPostProcessor.joinSegments(committed.toString(), text, language)
             committed.setLength(0)
             committed.append(joined)
+            committed.toString()
         }
-        if (livePartials && !finished) onPartial(committedText())
+        onSegment(fullText)
     }
 
-    /** Call once the recorder has stopped. [onFinal] gets the complete raw transcript. */
-    fun finish(onFinal: (String) -> Unit) {
+    fun finish(onComplete: () -> Unit) {
         val tail: FloatArray
         synchronized(this) {
             finished = true
             if (vad != null) {
                 vad.flush()
                 drainSegments(vad)
-                // VAD never fired (very quiet speech?): fall back to the whole buffer
-                tail = if (segmentsSeen == 0) pending.copyOf(pendingCount) else FloatArray(0)
                 vad.reset()
-            } else {
-                tail = pending.copyOf(pendingCount)
             }
-            pendingCount = 0
+            tail = pending.snapshot()
+            pending.clear()
         }
         executor.execute {
             if (tail.isNotEmpty()) commitSegment(tail)
-            onFinal(committedText())
+            if (!discarded) onComplete()
         }
         executor.shutdown()
     }
 
-    /** Keyboard closed mid-dictation: drop everything, nothing is typed. */
     fun discard() {
         synchronized(this) {
+            discarded = true
             finished = true
-            pendingCount = 0
+            pending.clear()
             vad?.let { it.clear(); it.reset() }
         }
         executor.shutdownNow()
@@ -135,13 +121,6 @@ class StreamingTranscriber(
 
     private fun committedText(): String = synchronized(committed) { committed.toString() }
 
-    private fun append(samples: FloatArray) {
-        if (pendingCount + samples.size > pending.size) {
-            pending = pending.copyOf(maxOf(pending.size * 2, pendingCount + samples.size))
-        }
-        System.arraycopy(samples, 0, pending, pendingCount, samples.size)
-        pendingCount += samples.size
-    }
-
-    private fun join(done: String, live: String): String = TranscriptPostProcessor.joinSegments(done, live)
+    private fun join(done: String, live: String): String =
+        TranscriptPostProcessor.joinSegments(done, live, language)
 }

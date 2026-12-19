@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.whisper
 
 import android.Manifest
@@ -8,88 +9,74 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import helium314.keyboard.latin.R
 import com.k2fsa.sherpa.onnx.Vad
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
-private const val TAG = "WhisperManager"
-/** A forgotten toggle recording stops by itself and gets transcribed. */
+private const val TAG = "CalmTypeDictation"
 private const val MAX_RECORDING_MS = 3 * 60 * 1000L
-
-enum class TranscriptionMode {
-    LOCAL,  // Parakeet on-device via sherpa-onnx (private, no internet)
-    CLOUD,  // Deepgram streaming (fast, requires internet)
-    AUTO;   // Cloud if available, fallback to local
-
-    companion object {
-        fun fromPref(value: String): TranscriptionMode =
-            entries.find { it.name.lowercase() == value.lowercase() } ?: AUTO
-    }
-}
 
 class WhisperManager(private val context: Context) {
     private var sessionCount = 0
+    private var generation = 0L
+    private var sessionActive = false
     private val sherpaClient: SherpaClient? get() = ParakeetHolder.peek()
     private var vad: Vad? = null
     private var streaming: StreamingTranscriber? = null
     private val sherpaModelManager = SherpaModelManager(context)
     private val recorder = AudioRecorder()
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    init { FileLogger.init(context); scope.launch(Dispatchers.IO) { sherpaModelManager.deleteObsoleteModels() } }
-    private var transcriptionJob: Job? = null
     private var isTranscribing = false
-    private var deepgramClient: DeepgramClient? = null
-    private var cloudTimeoutJob: Job? = null
     private val micPress = MicPressTracker()
     private var maxDurationJob: Job? = null
-    private val finalSegments = mutableListOf<String>()
+    private val textAccumulator = DictationTextAccumulator()
 
     val isRecording: Boolean get() = recorder.isActive
 
     var onTranscriptionResult: ((String) -> Unit)? = null
     var onPartialResult: ((String) -> Unit)? = null
-    /** Session dropped (keyboard hidden, engine error): the provisional text must be cleared. */
     var onCancelled: (() -> Unit)? = null
-    /** "envoie" (SEND) or "annule" said alone (CANCEL: take the previous dictation back). */
-    var onAction: ((DictationAction) -> Unit)? = null
-    /** Mic pressed without a local model: the keyboard opens the settings on the download. */
     var onModelMissing: (() -> Unit)? = null
+    var onModelReadyChanged: ((Boolean) -> Unit)? = null
     var onStateChanged: ((RecordingState) -> Unit)? = null
 
     enum class RecordingState { IDLE, RECORDING, TRANSCRIBING }
 
     private val dictationPrefs = DictationPrefs(context)
     private val language get() = dictationPrefs.language
-    private val transcriptionMode get() = dictationPrefs.transcriptionMode
-    private val deepgramApiKey get() = dictationPrefs.deepgramApiKey
     private val liveText get() = dictationPrefs.liveText
     private val micButtonMode get() = dictationPrefs.micButtonMode
     private val postProcessOptions get() = dictationPrefs.postProcessOptions
 
-    /** Keyboard VOICE_INPUT key: always a plain toggle, whatever the mic button mode. */
+    init {
+        FileLogger.init(context)
+        scope.launch(Dispatchers.IO) { sherpaModelManager.deleteObsoleteModels() }
+    }
+
     fun toggleRecording() {
         if (recorder.isActive) stopRecording() else startSession()
     }
 
-    /** Keyboard hidden or field left while recording: drop the audio, nothing is transcribed or typed. */
     fun cancelRecording() {
-        if (!recorder.isActive) return
-        FileLogger.log(TAG, "cancelRecording")
+        if (!sessionActive && !recorder.isActive && !isTranscribing) return
+        generation++
+        sessionActive = false
+        isTranscribing = false
         maxDurationJob?.cancel()
         maxDurationJob = null
-        cloudTimeoutJob?.cancel()
-        cloudTimeoutJob = null
-        recorder.onAudioChunk = null
         recorder.onSamples = null
-        recorder.stop()
+        if (recorder.isActive) recorder.stop()
         streaming?.discard()
         streaming = null
-        deepgramClient?.forceClose()
-        deepgramClient = null
-        synchronized(finalSegments) { finalSegments.clear() }
         onCancelled?.invoke()
         onStateChanged?.invoke(RecordingState.IDLE)
     }
 
-    /** Mic button ACTION_DOWN. Tap, hold or toggle semantics come from [MicPressTracker]. */
     fun pressRecord() {
         when (micPress.onPress(recorder.isActive)) {
             MicPressTracker.Action.START -> startSession()
@@ -98,156 +85,112 @@ class WhisperManager(private val context: Context) {
         }
     }
 
-    /** Mic button ACTION_UP/CANCEL. */
     fun releaseRecord() {
-        if (micPress.onRelease(micButtonMode, recorder.isActive) == MicPressTracker.Action.STOP) stopRecording()
+        if (micPress.onRelease(micButtonMode, recorder.isActive) == MicPressTracker.Action.STOP) {
+            stopRecording()
+        }
     }
 
     private fun startSession() {
-        sessionCount++
-        FileLogger.log(TAG, "--- startSession #$sessionCount (isTranscribing=$isTranscribing, deepgramClient=${deepgramClient != null})")
         if (isTranscribing) {
-            FileLogger.log(TAG, "BLOCKED: previous transcription still running")
-            Toast.makeText(context, "Transcription in progress...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.dictation_busy, Toast.LENGTH_SHORT).show()
             return
         }
-        // Cancel any pending timeout from previous session
-        cloudTimeoutJob?.cancel()
-        cloudTimeoutJob = null
-        // Clean up any leftover Deepgram client from previous session
-        if (deepgramClient != null) {
-            FileLogger.log(TAG, "WARNING: cleaning up leftover Deepgram client — hard kill")
-            deepgramClient?.hardClose()
-            deepgramClient = null
-        }
+        sessionCount++
+        generation++
+        sessionActive = true
+        textAccumulator.reset()
+        FileLogger.log(TAG, "startSession #$sessionCount")
         startRecording()
     }
 
-    private fun shouldUseCloud(): Boolean {
-        val mode = transcriptionMode
-        if (mode == TranscriptionMode.LOCAL) return false
-        if (deepgramApiKey.isBlank()) return false
-        if (mode == TranscriptionMode.CLOUD) return true
-        // AUTO: check network
-        return NetworkUtils.isAvailable(context)
+    fun preloadModel() {
+        val loaded = sherpaClient != null
+        onModelReadyChanged?.invoke(loaded)
+        if (loaded || !sherpaModelManager.isInstalled()) return
+        scope.launch(Dispatchers.IO) {
+            val ready = try {
+                loadSherpaInternal() && sherpaClient != null
+            } catch (e: Exception) {
+                Log.w(TAG, "Model preload failed", e)
+                false
+            }
+            scope.launch { onModelReadyChanged?.invoke(ready) }
+        }
     }
 
-    fun preloadModel() {
-        if (sherpaClient != null) return
-        if (!sherpaModelManager.isInstalled()) {
-            Log.w(TAG, "Parakeet model not installed — skipping preload")
-            return
-        }
-        scope.launch(Dispatchers.IO) {
-            try {
-                if (loadSherpaInternal()) Log.d(TAG, "Parakeet preloaded")
-                else Log.w(TAG, "Parakeet preload failed")
-            } catch (e: Exception) {
-                Log.e(TAG, "Parakeet preload failed", e)
-            }
-        }
-    }
+    fun refreshModelState() = preloadModel()
 
     private fun startRecording() {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED) {
-            Log.w(TAG, "RECORD_AUDIO permission not granted")
-            Toast.makeText(context, "Microphone permission required", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        if (shouldUseCloud()) {
-            startCloudRecording()
-        } else {
-            startLocalRecording()
-        }
-    }
-
-    private fun startCloudRecording() {
-        FileLogger.log(TAG, "startCloudRecording — creating DeepgramClient")
-        finalSegments.clear()
-
-        lateinit var client: DeepgramClient
-        client = DeepgramClient(
-            apiKey = deepgramApiKey,
-            language = language,
-            onPartialResult = { text ->
-                val shown = synchronized(finalSegments) { joinAll(finalSegments + text) }
-                scope.launch {
-                    // ignore anything arriving after this session was committed or dropped
-                    if (deepgramClient === client) onPartialResult?.invoke(postProcess(shown))
-                }
-            },
-            onFinalResult = { text ->
-                FileLogger.log(TAG, "onFinalResult: ${text.length} chars")
-                // added on the WebSocket thread: stopCloudRecording() may commit right after this
-                val shown = synchronized(finalSegments) { finalSegments.add(text); joinAll(finalSegments) }
-                scope.launch {
-                    if (deepgramClient === client) onPartialResult?.invoke(postProcess(shown))
-                }
-            },
-            onError = { error ->
-                FileLogger.log(TAG, "onError: $error")
-                scope.launch {
-                    Toast.makeText(context, "Cloud STT error: $error", Toast.LENGTH_SHORT).show()
-                    if (deepgramClient === client) cancelRecording()
-                }
-            },
-            onStreamClosed = {
-                FileLogger.log(TAG, "onStreamClosed")
-                scope.launch { commitCloudResults() }
-            }
-        )
-        deepgramClient = client
-        client.connect()
-
-        // Stream audio chunks to Deepgram
-        recorder.onAudioChunk = { bytes -> client.sendAudio(bytes) }
-        if (!recorder.start()) {
-            Log.e(TAG, "Failed to start audio recording")
-            Toast.makeText(context, "Microphone unavailable", Toast.LENGTH_SHORT).show()
-            client.forceClose()
-            deepgramClient = null
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            sessionActive = false
             onStateChanged?.invoke(RecordingState.IDLE)
+            Toast.makeText(context, R.string.dictation_microphone_permission, Toast.LENGTH_SHORT).show()
             return
         }
-        Haptics.vibrate(context, 50)
-        onStateChanged?.invoke(RecordingState.RECORDING)
-        armMaxDuration()
+        startLocalRecording()
     }
 
     private fun startLocalRecording() {
-        Log.d(TAG, "Starting local recording (Parakeet)")
+        val session = generation
         if (sherpaClient == null) {
             if (!sherpaModelManager.isInstalled()) {
-                val message = if (dictationPrefs.modelRedownloadNeeded) R.string.dictation_model_redownload_toast
-                else R.string.dictation_model_missing_toast
+                sessionActive = false
+                val message = if (dictationPrefs.modelRedownloadNeeded) {
+                    R.string.dictation_model_redownload_toast
+                } else {
+                    R.string.dictation_model_missing_toast
+                }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 onModelMissing?.invoke()
+                onStateChanged?.invoke(RecordingState.IDLE)
                 return
             }
             onStateChanged?.invoke(RecordingState.TRANSCRIBING)
-            Log.d(TAG, "Loading Parakeet on first use...")
             if (!loadSherpaSync()) {
+                sessionActive = false
                 onStateChanged?.invoke(RecordingState.IDLE)
-                Toast.makeText(context, "Failed to load Parakeet model.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, R.string.dictation_model_load_failed, Toast.LENGTH_LONG).show()
                 return
             }
         }
 
-        val client = sherpaClient ?: return
-        lateinit var transcriber: StreamingTranscriber
-        transcriber = StreamingTranscriber(client, vad, liveText) { text ->
-            // bound to its own session: a late partial must never land in a later dictation
-            scope.launch { if (streaming === transcriber) onPartialResult?.invoke(postProcess(text)) }
+        onModelReadyChanged?.invoke(sherpaClient != null)
+        val client = sherpaClient ?: run {
+            sessionActive = false
+            onStateChanged?.invoke(RecordingState.IDLE)
+            return
         }
+        if (vad == null) vad = SherpaClient.createVad(context.assets)
+        lateinit var transcriber: StreamingTranscriber
+        transcriber = StreamingTranscriber(
+            client,
+            vad,
+            liveText,
+            language,
+            onSegment = { fullText ->
+                scope.launch {
+                    if (session == generation && sessionActive) emitSegment(fullText)
+                }
+            },
+            onPartial = { fullText ->
+                scope.launch {
+                    if (streaming === transcriber && session == generation && sessionActive) {
+                        emitPartial(fullText)
+                    }
+                }
+            },
+        )
         streaming = transcriber
-        recorder.onAudioChunk = null
         recorder.onSamples = { samples -> transcriber.feed(samples) }
         if (!recorder.start()) {
-            Log.e(TAG, "Failed to start audio recording")
-            Toast.makeText(context, "Microphone unavailable", Toast.LENGTH_SHORT).show()
+            streaming = null
+            transcriber.discard()
+            sessionActive = false
             onStateChanged?.invoke(RecordingState.IDLE)
+            Toast.makeText(context, R.string.dictation_microphone_unavailable, Toast.LENGTH_SHORT).show()
             return
         }
         Haptics.vibrate(context, 50)
@@ -257,95 +200,54 @@ class WhisperManager(private val context: Context) {
 
     private fun armMaxDuration() {
         maxDurationJob?.cancel()
+        val session = generation
         maxDurationJob = scope.launch {
             delay(MAX_RECORDING_MS)
-            if (recorder.isActive) {
+            if (session == generation && recorder.isActive) {
                 Toast.makeText(context, R.string.dictation_max_duration_reached, Toast.LENGTH_SHORT).show()
                 stopRecording()
             }
         }
     }
 
-    /** Every engine result goes through the post-processor before being typed. */
-    private fun emitResult(rawText: String) {
-        val result = TranscriptPostProcessor.processWithAction(rawText, language, postProcessOptions)
-        // "annule" after some text drops this dictation; said alone it undoes the previous one
-        val text = if (result.action == DictationAction.CANCEL) "" else result.text
-        FileLogger.log(TAG, "emitResult: ${rawText.length} -> ${text.length} chars, action=${result.action}")
-        // Always delivered, even empty: an empty commit clears provisional (composing) text
-        onTranscriptionResult?.invoke(text)
-        val undoPrevious = result.action == DictationAction.CANCEL && result.text.isEmpty()
-        if (result.action == DictationAction.SEND || undoPrevious) onAction?.invoke(result.action!!)
+    private fun emitSegment(rawText: String) {
+        val fullText = postProcess(rawText)
+        val delta = textAccumulator.segment(fullText)
+        FileLogger.log(TAG, "emitSegment: ${rawText.length} -> ${delta.length} new chars")
+        onTranscriptionResult?.invoke(delta)
+    }
+
+    private fun emitPartial(rawText: String) {
+        val fullText = postProcess(rawText)
+        onPartialResult?.invoke(textAccumulator.partial(fullText))
     }
 
     private fun stopRecording() {
         maxDurationJob?.cancel()
         maxDurationJob = null
         Haptics.vibrate(context, 100)
-        if (deepgramClient != null) {
-            stopCloudRecording()
-        } else {
-            stopLocalRecording()
-        }
-    }
-
-    private fun stopCloudRecording() {
-        FileLogger.log(TAG, "stopCloudRecording — hasPendingFinal=${deepgramClient?.hasPendingFinal}")
-        recorder.onAudioChunk = null
-        recorder.stop()
-        onStateChanged?.invoke(RecordingState.TRANSCRIBING)
-
-        val client = deepgramClient
-        if (client != null && !client.hasPendingFinal) {
-            // All final results already received — commit immediately
-            FileLogger.log(TAG, "No pending results — committing immediately")
-            commitCloudResults()
-            return
-        }
-
-        client?.closeGracefully()
-
-        // Failsafe: reduced to 2s since we only wait when there's actually pending audio
-        cloudTimeoutJob = scope.launch {
-            delay(2000)
-            if (deepgramClient != null) {
-                FileLogger.log(TAG, "TIMEOUT 2s — forcing commit")
-                commitCloudResults()
-            }
-        }
-    }
-
-    private fun commitCloudResults() {
-        val client = deepgramClient ?: return // already committed
-        cloudTimeoutJob?.cancel()
-        cloudTimeoutJob = null
-        val (fullText, segments) = synchronized(finalSegments) { joinAll(finalSegments).trim() to finalSegments.size }
-        FileLogger.log(TAG, "commitCloudResults: ${fullText.length} chars ($segments segments)")
-        emitResult(fullText)
-        client.forceClose()
-        deepgramClient = null
-        onStateChanged?.invoke(RecordingState.IDLE)
+        stopLocalRecording()
     }
 
     private fun stopLocalRecording() {
+        val session = generation
         recorder.onSamples = null
-        recorder.stop()
+        if (recorder.isActive) recorder.stop()
         val transcriber = streaming
         streaming = null
         if (transcriber == null) {
+            sessionActive = false
             onStateChanged?.invoke(RecordingState.IDLE)
             return
         }
         onStateChanged?.invoke(RecordingState.TRANSCRIBING)
         isTranscribing = true
-        transcriber.finish { finalText ->
+        transcriber.finish {
             scope.launch {
-                try {
-                    emitResult(finalText)
-                } finally {
-                    isTranscribing = false
-                    onStateChanged?.invoke(RecordingState.IDLE)
-                }
+                if (session != generation) return@launch
+                isTranscribing = false
+                sessionActive = false
+                onStateChanged?.invoke(RecordingState.IDLE)
             }
         }
     }
@@ -353,12 +255,10 @@ class WhisperManager(private val context: Context) {
     private fun postProcess(rawText: String): String =
         TranscriptPostProcessor.process(rawText, language, postProcessOptions)
 
-    private fun joinAll(parts: List<String>): String =
-        parts.fold("") { acc, part -> TranscriptPostProcessor.joinSegments(acc, part) }
-
     @Synchronized
     private fun loadSherpaSync(): Boolean = loadSherpaInternal()
 
+    @Synchronized
     private fun loadSherpaInternal(): Boolean {
         if (sherpaClient != null) return true
         if (ParakeetHolder.get(context) == null) return false
@@ -367,16 +267,16 @@ class WhisperManager(private val context: Context) {
     }
 
     fun release() {
-        transcriptionJob?.cancel()
-        deepgramClient?.forceClose()
-        deepgramClient = null
-        recorder.onAudioChunk = null
+        generation++
+        sessionActive = false
+        isTranscribing = false
+        maxDurationJob?.cancel()
         recorder.onSamples = null
+        if (recorder.isActive) recorder.stop()
         streaming?.discard()
         streaming = null
         scope.cancel()
         runBlocking(Dispatchers.IO) {
-            if (!dictationPrefs.keepModelLoaded) ParakeetHolder.release()
             vad?.release()
             vad = null
         }

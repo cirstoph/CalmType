@@ -1,0 +1,5 @@
+* Erste CalmType-Version
+* Einfache Tastatur mit fortlaufender Offline-Diktierfunktion
+* Grüne Bereitschafts- und rote Aufnahmeanzeige
+* Deutsche Standardsprache und korrigierte Großschreibung
+* Keine Cloud-Dienste, KI-Aktionen, Hintergrunddienste oder In-App-Updater

@@ -9,11 +9,11 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2"
     tools:ignore="MissingTranslation">
     <!-- Name of Android spell checker service. The app name should not be translated. -->
-    <string name="spell_checker_service_name">WhisperBoard Spell Checker</string>
+    <string name="spell_checker_service_name">CalmType Spell Checker</string>
     <!-- Title for IME settings screen. The app name should not be translated. -->
-    <string name="ime_settings">WhisperBoard Settings</string>
+    <string name="ime_settings">CalmType Settings</string>
     <!-- Title for the spell checking service settings screen. The app name should not be translated. -->
-    <string name="android_spell_checker_settings">WhisperBoard Spell Checker Settings</string>
+    <string name="android_spell_checker_settings">CalmType Spell Checker Settings</string>
     <!-- Option to provide vibrate/haptic feedback on keypress -->
     <string name="vibrate_on_keypress">Vibrate on keypress</string>
     <!-- Option to provide vibrate/haptic feedback on keypress even in do not disturb mode -->
@@ -592,7 +592,7 @@ language, hence "No language". -->
     <!-- Title of the 3rd step in the setup wizard. -->
     <string name="setup_step3_title">"Congratulations, you're all set!"</string>
     <!-- Detailed instruction of the 3rd step in the setup wizard. %s is the application name. -->
-    <string name="setup_step3_instruction">Now you can type in all your favorite apps with %s.</string>
+    <string name="setup_step3_instruction">Now you can type or dictate in all your favorite apps with %s.</string>
     <!-- The label of the button that triggers the settings screen for the keyboard. -->
     <string name="setup_step3_action">Configure the keyboard</string>
     <!-- The label of the button that finishes the setup wizard. -->
@@ -1078,48 +1078,30 @@ New dictionary:
      string will probably be removed once data gathering is finished (end of 2026 latest) -->
     <string name="gesture_data_take_me_there">Take me there</string>
 
-    <!-- WhisperBoard settings -->
-    <string name="whisper_settings_title">Whisper Voice Input</string>
-    <string name="whisper_language_title">Transcription language</string>
-    <string name="whisper_models_category">Models</string>
-    <string name="whisper_models_french">French-optimized models (recommended)</string>
-    <string name="whisper_models_generic">Generic multilingual models</string>
-    <string name="whisper_model_item_title">Whisper model</string>
-    <string name="whisper_model_item_summary">Download and manage models</string>
-    <string name="whisper_activate">Activate</string>
-    <string name="whisper_active">Active</string>
-    <string name="whisper_download">Download</string>
-    <string name="whisper_delete">Delete</string>
-    <string name="whisper_download_failed">Download failed. Check your connection.</string>
-    <string name="whisper_mode_title">Transcription mode</string>
-    <string name="whisper_mode_description">Cloud is fast (~300ms) but requires internet. Local is private but slower (~5s).</string>
-    <string name="whisper_mode_local">Local</string>
-    <string name="whisper_mode_cloud">Cloud</string>
-    <string name="whisper_mode_auto">Auto</string>
-    <string name="whisper_deepgram_api_key">Deepgram API key</string>
-    <string name="whisper_deepgram_api_key_hint">Get your key at deepgram.com ($200 free credit)</string>
-
-    <!-- Action bar -->
-    <string name="action_bar_mic">Voice input</string>
-    <string name="action_translate">Trad</string>
-    <string name="action_grammar">Abc</string>
-    <string name="action_mail_fr">Mail FR</string>
-    <string name="action_mail_en">Mail EN</string>
-    <string name="action_bar_no_selection">Select text first</string>
-    <string name="gemini_api_key">Gemini API key</string>
-    <string name="gemini_api_key_hint">Get your key at aistudio.google.com</string>
-    <string name="gemini_settings_title">AI Actions</string>
-
-    <!-- Dictation behaviour -->
-    <string name="voice_shortcut_subtype_label">WhisperBoard dictation</string>
+    <!-- CalmType dictation -->
+    <string name="whisper_settings_title">Dictation</string>
+    <string name="whisper_language_title">Dictation language</string>
+    <string name="whisper_active">Ready</string>
+    <string name="whisper_delete">Delete model</string>
+    <string name="whisper_download_failed">Download failed. Check your connection and try again.</string>
     <string name="dictation_mic_mode_title">Mic button</string>
-    <string name="dictation_mic_mode_description">Tap or hold: a quick tap starts and the next tap stops; keep the button pressed to talk and release to stop.</string>
+    <string name="dictation_mic_mode_description">Tap to start and tap again to stop, or hold the button while speaking and release to stop.</string>
     <string name="dictation_mic_mode_auto">Tap or hold</string>
     <string name="dictation_mic_mode_hold">Hold</string>
     <string name="dictation_mic_mode_toggle">Tap</string>
     <string name="dictation_max_duration_reached">Recording stopped after 3 minutes</string>
+    <string name="dictation_busy">Please wait for the current transcription to finish</string>
+    <string name="dictation_microphone_permission">Microphone permission is required for dictation</string>
+    <string name="dictation_microphone_unavailable">Microphone unavailable</string>
+    <string name="dictation_model_load_failed">Could not load the dictation model. Try downloading it again.</string>
+    <string name="dictation_language_summary">Parakeet supports 25 languages. Auto-detect is recommended; the selected language also controls cleanup and spoken punctuation.</string>
+    <string name="dictation_model_description">On-device · 25 languages · German supported · no audio leaves your phone</string>
+    <string name="dictation_mic_ready">Dictation ready</string>
+    <string name="dictation_mic_recording">Listening and transcribing</string>
+    <string name="dictation_mic_processing">Transcribing</string>
+    <string name="dictation_mic_not_ready">Dictation model not loaded</string>
     <string name="dictation_live_text_title">Live text while speaking</string>
-    <string name="dictation_live_text_summary">Shows provisional text about once a second with the local engine. Turn off on a slow phone.</string>
+    <string name="dictation_live_text_summary">Continuously shows provisional text at the cursor while you speak. Final cleanup is applied when you stop.</string>
     <string name="dictation_cleanup_title">Text cleanup</string>
     <string name="dictation_voice_commands_title">Spoken punctuation</string>
     <string name="dictation_voice_commands_summary">“point d\'interrogation”, “new line”, “Fragezeichen”… become the symbol</string>
@@ -1127,40 +1109,14 @@ New dictionary:
     <string name="dictation_fillers_summary">euh, um, ähm… are dropped</string>
     <string name="dictation_replacements_label">Word replacements</string>
     <string name="dictation_replacements_hint">One per line: heard => wanted (e.g. digitisse => Digitis)</string>
-
-    <!-- In-app updates (GitHub releases) -->
-    <string name="update_check_title">Check for updates</string>
-    <string name="update_check_auto_title">Check for updates automatically</string>
-    <string name="update_check_auto_summary">Once a day when you open the settings. Only asks GitHub for the latest version number, nothing is sent.</string>
-    <string name="update_state_idle">Tap to check now</string>
-    <string name="update_state_checking">Checking…</string>
-    <string name="update_state_up_to_date">WhisperBoard %s is up to date</string>
-    <string name="update_state_failed">Check failed: %s</string>
-    <string name="update_available_title">WhisperBoard %s is available</string>
-    <string name="update_available_size">%d MB download, verified, then installed by Android</string>
-    <string name="update_download">Download</string>
-    <string name="update_install">Install</string>
-    <string name="update_release_notes">Release notes</string>
-    <string name="update_verifying">Verifying…</string>
-    <string name="update_error_checksum">The downloaded file did not match the published checksum and was deleted</string>
-    <string name="update_error_no_checksum">This release has no checksum file, refusing to install it</string>
-    <string name="update_permission_hint">Android needs your permission for WhisperBoard to install updates. Allow it, then tap Install again.</string>
-
-    <!-- new strings should go above the section for gesture data gathering -->
-    <!-- WhisperBoard: local model download and keep-alive -->
     <string name="dictation_model_missing_toast">No dictation model yet. Download it in the settings.</string>
-    <string name="dictation_model_redownload_toast">New dictation model: it must be downloaded again. Opening the settings.</string>
+    <string name="dictation_model_redownload_toast">Dictation model update required. Opening the settings.</string>
     <string name="dictation_model_card_missing_title">Dictation model not downloaded</string>
     <string name="dictation_model_card_missing_summary">Offline dictation runs on your device with Parakeet Ultra: %1$d MB, downloaded once, Wi-Fi recommended.</string>
-    <string name="dictation_model_card_redownload_title">New dictation model</string>
-    <string name="dictation_model_card_redownload_summary">This version switches to Parakeet Ultra, more accurate in all 25 languages. The previous model was removed; download the new one (%1$d MB, once).</string>
+    <string name="dictation_model_card_redownload_title">Dictation model update required</string>
+    <string name="dictation_model_card_redownload_summary">The previous model is incompatible. Download the current model (%1$d MB, once).</string>
     <string name="dictation_model_download_size">Download (%1$d MB)</string>
     <string name="dictation_model_later">Later</string>
-    <string name="dictation_keep_loaded_title">Keep the model loaded</string>
-    <string name="dictation_keep_loaded_summary">Dictation starts at once, even after you used another keyboard. Costs about 700 MB of memory and shows a permanent notification.</string>
-    <string name="dictation_keep_loaded_summary_short">Ready for instant dictation</string>
-    <string name="dictation_keep_loaded_channel">Dictation model</string>
-    <string name="dictation_keep_loaded_notification">WhisperBoard dictation model loaded</string>
     <string name="setup_step_model_title">Download the dictation model</string>
     <string name="setup_step_model_instruction">Offline dictation runs on your device with Parakeet Ultra (%1$d MB, downloaded once, Wi-Fi recommended). Nothing you say leaves the phone.</string>
 </resources>

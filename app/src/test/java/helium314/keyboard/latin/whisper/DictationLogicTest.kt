@@ -46,6 +46,7 @@ class TranscriptPostProcessorTest {
     private val defaults = PostProcessOptions()
     private fun fr(s: String, o: PostProcessOptions = defaults) = TranscriptPostProcessor.process(s, "fr", o)
     private fun en(s: String, o: PostProcessOptions = defaults) = TranscriptPostProcessor.process(s, "en", o)
+    private fun de(s: String, o: PostProcessOptions = defaults) = TranscriptPostProcessor.process(s, "de", o)
 
     @Test fun frenchSpokenPunctuation() {
         assertEquals("Bonjour à tous ?", fr("bonjour à tous point d'interrogation"))
@@ -57,6 +58,18 @@ class TranscriptPostProcessorTest {
     @Test fun frenchAmbiguousWordsAreKept() {
         assertEquals("Le point de vue est clair", fr("le point de vue est clair"))
         assertEquals("3 virgule 5", fr("3 virgule 5"))
+    }
+
+    @Test fun germanSpokenPunctuationAndFillers() {
+        assertEquals("Das ist gut.", de("das ist gut punkt"))
+        assertEquals("Ja, nein.", de("ja komma nein punkt"))
+        assertEquals("Das ist gut", de("ähm das ist gut"))
+        assertEquals("Erste Zeile\nZweite Zeile", de("erste Zeile neue Zeile zweite Zeile"))
+    }
+
+    @Test fun germanAmbiguousWordsAreKept() {
+        assertEquals("Der punkt ist klar", de("der punkt ist klar"))
+        assertEquals("3 komma 5", de("3 komma 5"))
     }
 
     @Test fun lineBreaks() {
@@ -97,9 +110,39 @@ class TranscriptPostProcessorTest {
     }
 }
 
-class SegmentJoinAndActionTest {
-    private val fr = PostProcessOptions()
+class DictationTextAccumulatorTest {
+    @Test fun continuousSegmentsEmitOnlyNewText() {
+        val accumulator = DictationTextAccumulator()
+        assertEquals("Hello", accumulator.segment("Hello"))
+        assertEquals(" world", accumulator.segment("Hello world"))
+        assertEquals(" again", accumulator.partial("Hello world again"))
+        assertEquals(" again", accumulator.segment("Hello world again"))
+    }
 
+    @Test fun partialDoesNotChangeCommittedText() {
+        val accumulator = DictationTextAccumulator()
+        accumulator.segment("Hallo")
+        assertEquals(" Welt", accumulator.partial("Hallo Welt"))
+        assertEquals(" Welt!", accumulator.partial("Hallo Welt!"))
+        assertEquals(" Welt!", accumulator.segment("Hallo Welt!"))
+    }
+
+    @Test fun changedContextFallsBackToFullText() {
+        val accumulator = DictationTextAccumulator()
+        accumulator.segment("Hello world")
+        assertEquals("Goodbye", accumulator.segment("Goodbye"))
+    }
+
+    @Test fun resetStartsANewDictation() {
+        val accumulator = DictationTextAccumulator()
+        accumulator.segment("Hello world")
+        accumulator.reset()
+        assertEquals("Hallo", accumulator.partial("Hallo"))
+        assertEquals("Hallo", accumulator.segment("Hallo"))
+    }
+}
+
+class SegmentJoinTest {
     @Test fun midSentenceSegmentLosesItsCapital() {
         assertEquals("le nouveau modèle avec", TranscriptPostProcessor.joinSegments("le nouveau modèle", "Avec"))
         assertEquals("C'est fini. Avec", TranscriptPostProcessor.joinSegments("C'est fini.", "Avec"))
@@ -112,29 +155,8 @@ class SegmentJoinAndActionTest {
         assertEquals("déjà 3 fois", TranscriptPostProcessor.joinSegments("déjà", "3 fois"))
     }
 
-    @Test fun trailingSendIsDetached() {
-        val r = TranscriptPostProcessor.processWithAction("bonjour à tous, envoie.", "fr", fr)
-        assertEquals("Bonjour à tous", r.text)
-        assertEquals(DictationAction.SEND, r.action)
-        val en = TranscriptPostProcessor.processWithAction("see you tomorrow send", "en", fr)
-        assertEquals("See you tomorrow", en.text)
-        assertEquals(DictationAction.SEND, en.action)
-    }
-
-    @Test fun cancelAloneOrAtTheEnd() {
-        val alone = TranscriptPostProcessor.processWithAction("Annule.", "fr", fr)
-        assertEquals("", alone.text)
-        assertEquals(DictationAction.CANCEL, alone.action)
-        val atEnd = TranscriptPostProcessor.processWithAction("je voulais dire autre chose annule", "fr", fr)
-        assertEquals("Je voulais dire autre chose", atEnd.text)
-        assertEquals(DictationAction.CANCEL, atEnd.action)
-    }
-
-    @Test fun actionWordsInsideTheTextAreLeftAlone() {
-        val r = TranscriptPostProcessor.processWithAction("je t'envoie le fichier demain", "fr", fr)
-        assertEquals("Je t'envoie le fichier demain", r.text)
-        assertEquals(null, r.action)
-        val off = TranscriptPostProcessor.processWithAction("bonjour envoie", "fr", PostProcessOptions(voiceCommands = false))
-        assertEquals(null, off.action)
+    @Test fun germanNounsKeepTheirCapital() {
+        assertEquals("das Haus ist alt", TranscriptPostProcessor.joinSegments("das", "Haus ist alt", "de"))
+        assertEquals("Das Haus", TranscriptPostProcessor.joinSegments("Das", "Haus", "de"))
     }
 }

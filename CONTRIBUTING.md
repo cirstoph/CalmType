@@ -1,70 +1,40 @@
-# Contributing to WhisperBoard
+# Contributing to CalmType
 
-WhisperBoard is [HeliBoard](https://github.com/Helium314/HeliBoard) plus voice dictation. Everything
-about the keyboard itself (layouts, suggestions, themes) is HeliBoard code: for those parts, HeliBoard's
-[contributing guide](https://github.com/Helium314/HeliBoard/blob/main/CONTRIBUTING.md) applies, and a
-fix that is not dictation-specific is best sent upstream first.
+CalmType is a focused HeliBoard fork with local, continuous dictation. Keyboard behavior comes from HeliBoard; dictation-specific changes belong in the dictation package.
 
 ## Build and test
 
-Android Studio, or JDK 21 with the Android SDK (API 35):
+Use JDK 21 and Android SDK 35:
 
 ```bash
-./gradlew assembleDebug                                                   # app/build/outputs/apk/debug/
-./gradlew :app:testDebugUnitTest --tests "helium314.keyboard.latin.whisper.*"   # dictation logic
+./gradlew testDebugUnitTest assembleDebug
+./gradlew :app:testDebugUnitTest --tests "helium314.keyboard.latin.whisper.*"
 ```
 
-Release builds need a `keystore.properties` file at the repository root (gitignored). Without it the
-release APK is unsigned, which is fine for testing.
+CI runs both tasks and uploads the debug APK. Device testing is still required for microphone, cursor, and IME lifecycle behavior.
 
-## Where the voice code is
+## Dictation code
 
 ```
-app/src/main/java/helium314/keyboard/
-├── latin/whisper/
-│   ├── WhisperManager.kt          # recording, engine choice, results, voice orders
-│   ├── DictationPrefs.kt          # the dictation settings, read in one place
-│   ├── MicPressTracker.kt         # tap / hold / toggle semantics of the mic button
-│   ├── AudioRecorder.kt           # 16 kHz mono PCM capture
-│   ├── SherpaClient.kt            # Parakeet Ultra via sherpa-onnx
-│   ├── ParakeetHolder.kt          # process-wide model instance
-│   ├── ModelKeepAliveService.kt   # optional foreground service keeping the model loaded
-│   ├── StreamingTranscriber.kt    # Silero VAD segmentation + live partial results
-│   ├── SherpaModelManager.kt      # model download from Hugging Face
-│   ├── ModelDownloadManager.kt    # download state shared by the settings screens
-│   ├── DeepgramClient.kt          # Deepgram Nova-3 WebSocket client
-│   ├── TranscriptPostProcessor.kt # replacements, fillers, spoken punctuation, spacing, joins
-│   ├── VoiceCommands.kt           # per-language punctuation, filler and order tables
-│   ├── GeminiClient.kt            # AI actions
-│   └── ActionBarController.kt     # mic + AI action buttons above the keyboard
-├── latin/update/                  # in-app updater: check, download, verify, install
-├── latin/LatinIME.java            # where dictation results are committed to the text field
-└── settings/screens/              # WhisperScreen, DictationBehaviorSettings, ModelCard, UpdateCard
-app/libs/sherpa-onnx-2.0.4.aar     # prebuilt sherpa-onnx (k2-fsa)
-app/src/main/assets/silero_vad.onnx
-app/src/main/res/xml/method_dummy.xml   # the voice input subtype other keyboards see
+app/src/main/java/helium314/keyboard/latin/whisper/
+├── WhisperManager.kt          # local sessions, model state, callbacks
+├── StreamingTranscriber.kt    # VAD segments and continuous partial decoding
+├── DictationTextAccumulator.kt # committed deltas versus provisional tails
+├── AudioRecorder.kt           # 16 kHz mono capture
+├── SherpaClient.kt            # Parakeet Ultra via sherpa-onnx
+├── SherpaModelManager.kt      # model download and validation
+├── TranscriptPostProcessor.kt # cleanup, punctuation, spacing, capitalization
+├── MicPressTracker.kt         # tap/hold semantics
+└── DictationPrefs.kt          # dictation preferences
 ```
 
-Pure logic (`MicPressTracker`, `TranscriptPostProcessor`, `VoiceCommands`, `ReleaseVersion`,
-`UpdateChecker.parse`) has unit tests in `app/src/test/.../whisper/`. A change there comes with a test.
+`LatinIME.java` commits segment deltas and provisional text. `SuggestionStripView.kt` renders the green/red/amber/neutral mic indicator. `RichInputConnection.java` exposes the current composing text so user edits are not overwritten.
 
 ## Rules
 
-- **One topic per pull request**, with a description of what changes for the user.
-- **Never log dictated text.** `FileLogger` records durations and sizes only. Toasts and logcat lines
-  must not contain what the user said either.
-- **No secrets** in the code or the repository: API keys are typed by the user and stay in the app's
-  private preferences.
-- **Nothing on the network without a reason the user can see.** The app talks to Hugging Face (model),
-  GitHub (updates), and the cloud services the user opted into. Adding another endpoint is a discussion
-  first.
-- **Keep functions and files short** (about 80 lines per function, 400 per file): split rather than
-  grow.
-- **Release notes and strings in English**; translations go through HeliBoard's Weblate for the
-  keyboard strings, and in `res/values-*/strings.xml` for the dictation strings.
-
-## Reporting a bug
-
-Open an [issue](https://github.com/david-digitis/WhisperBoard/issues/new/choose) with the app version
-(Settings > About), the phone model and Android version, the engine (local, cloud, auto), and the steps
-to reproduce. For crashes, the keyboard offers to share a crash report at the next start: attach it.
+- One topic per pull request.
+- Add or update unit tests for pure dictation logic.
+- Never log dictated text, API keys, or secrets.
+- Keep the local-only feature set: no cloud engines, AI actions, voice orders, background keep-alive service, or in-app updater.
+- Preserve GPL and upstream attribution.
+- Test on a physical device before calling microphone or cursor behavior verified.

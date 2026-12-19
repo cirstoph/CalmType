@@ -1,1 +1,1 @@
-Keyboard with private, on-device voice dictation
+Simple keyboard with private offline dictation

@@ -235,7 +235,7 @@ public final class WordComposer {
         int actualMoveAmount = 0;
         // TODO: Don't make that copy. We can do this directly from mTypedWordCache.
         final int[] codePoints = StringUtils.toCodePointArray(mTypedWordCache);
-        // WhisperBoard: the cursor position can be stale after text committed by something else
+        // CalmType: the cursor position can be stale after text committed by something else
         // (dictation, another app); crash reports showed index=-14 on an empty word. Clamp it.
         int cursorPos = Math.max(0, Math.min(mCursorPositionWithinWord, codePoints.length));
         if (expectedMoveAmount >= 0) {

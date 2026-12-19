@@ -46,8 +46,8 @@ import helium314.keyboard.keyboard.emoji.EmojiSearchActivity;
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.common.InsetsOutlineProvider;
+import helium314.keyboard.latin.whisper.DictationEditGuard;
 import helium314.keyboard.latin.whisper.WhisperManager;
-import android.text.TextUtils;
 import helium314.keyboard.dictionarypack.DictionaryPackConstants;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
@@ -186,8 +186,7 @@ public class LatinIME extends InputMethodService implements
     /** " " when the dictation lands right after a word, so it does not stick to it. */
     private String mDictationPrefix = "";
     private boolean mDictationHasOutput = false;
-    private String mLastDictationPartial = "";
-    private boolean mDictationUserEdit = false;
+    private final DictationEditGuard mDictationEditGuard = new DictationEditGuard();
 
     public static final class UIHandler extends LeakGuardHandlerWrapper<LatinIME> {
         private static final int MSG_UPDATE_SHIFT_STATE = 0;
@@ -556,33 +555,31 @@ public class LatinIME extends InputMethodService implements
         // Initialize Whisper voice input
         mWhisperManager = new WhisperManager(this);
         mWhisperManager.setOnTranscriptionResult(text -> {
-            if (mDictationUserEdit) {
+            final String current = mInputLogic.mConnection.getComposingText();
+            if (mDictationEditGuard.isUserEdit(current)) {
                 mInputLogic.mConnection.finishComposingText();
                 if (!mDictationHasOutput) mDictationPrefix = dictationPrefix();
             }
-            mDictationUserEdit = false;
-            mLastDictationPartial = "";
+            mDictationEditGuard.reset();
             final String typed = withDictationPrefix(text);
             if (!text.isEmpty()) mDictationHasOutput = true;
             mInputLogic.mConnection.commitText(typed, 1);
             return Unit.INSTANCE;
         });
         mWhisperManager.setOnPartialResult(text -> {
-            if (mDictationUserEdit) return Unit.INSTANCE;
             final String current = mInputLogic.mConnection.getComposingText();
-            if (!mLastDictationPartial.isEmpty() && !TextUtils.equals(current, mLastDictationPartial)) {
-                mDictationUserEdit = true;
-                return Unit.INSTANCE;
-            }
+            if (mDictationEditGuard.isUserEdit(current)) return Unit.INSTANCE;
             final String typed = withDictationPrefix(text);
-            mLastDictationPartial = typed;
+            mDictationEditGuard.onPartial(typed);
             mInputLogic.mConnection.setComposingText(typed, 1);
             return Unit.INSTANCE;
         });
         mWhisperManager.setOnCancelled(() -> {
-            if (!mDictationUserEdit) mInputLogic.mConnection.commitText("", 1);
-            mLastDictationPartial = "";
-            mDictationUserEdit = false;
+            final String current = mInputLogic.mConnection.getComposingText();
+            if (mDictationEditGuard.shouldClearProvisionalText(current)) {
+                mInputLogic.mConnection.commitText("", 1);
+            }
+            mDictationEditGuard.reset();
             return Unit.INSTANCE;
         });
         mWhisperManager.setOnModelMissing(() -> {
@@ -602,8 +599,7 @@ public class LatinIME extends InputMethodService implements
                 mInputLogic.mConnection.finishComposingText();
                 mDictationPrefix = dictationPrefix();
                 mDictationHasOutput = false;
-                mLastDictationPartial = "";
-                mDictationUserEdit = false;
+                mDictationEditGuard.reset();
             }
             if (mSuggestionStripView != null) {
                 mSuggestionStripView.updateWhisperState(state);

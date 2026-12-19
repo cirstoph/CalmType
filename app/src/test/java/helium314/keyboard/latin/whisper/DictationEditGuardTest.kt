@@ -53,4 +53,20 @@ class DictationEditGuardTest {
         guard.onPartial(" new")
         assertFalse(guard.isUserEdit(" new"))
     }
+
+    @Test fun clearedComposingCacheDoesNotBlockPartials() {
+        val guard = DictationEditGuard()
+        guard.onPartial(" dictated")
+        assertFalse(guard.isUserEdit(""))
+        guard.onPartial(" next")
+        assertFalse(guard.isUserEdit(" next"))
+    }
+
+    @Test fun explicitUserEditSurvivesClearedCache() {
+        val guard = DictationEditGuard()
+        guard.onPartial(" dictated")
+        guard.onUserEdit()
+        assertTrue(guard.isUserEdit(""))
+        assertFalse(guard.shouldClearProvisionalText(""))
+    }
 }

@@ -31,10 +31,12 @@ class StreamingTranscriber(
     fun feed(samples: FloatArray) {
         if (finished) return
         pending.append(samples)
-        val vad = vad ?: return
-        vad.acceptWaveform(samples)
-        if (drainSegments(vad)) return
-        maybeDecodePartial(vad)
+        val currentVad = vad
+        if (currentVad != null) {
+            currentVad.acceptWaveform(samples)
+            if (drainSegments(currentVad)) return
+        }
+        maybeDecodePartial()
     }
 
     private fun drainSegments(vad: Vad): Boolean {
@@ -49,8 +51,8 @@ class StreamingTranscriber(
         return any
     }
 
-    private fun maybeDecodePartial(vad: Vad) {
-        if (!livePartials || !vad.isSpeechDetected()) return
+    private fun maybeDecodePartial() {
+        if (!livePartials) return
         if (pending.size < MIN_PARTIAL_SAMPLES || partialRunning) return
         val now = System.currentTimeMillis()
         if (now - lastPartialAt < PARTIAL_INTERVAL_MS) return

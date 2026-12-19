@@ -1148,9 +1148,13 @@ public class LatinIME extends InputMethodService implements
         // view is not displayed we have no means of showing suggestions anyway, and if it is then
         // we want to show suggestions anyway.
         final SettingsValues settingsValues = mSettings.getCurrent();
-        if (isInputViewShown()
+        final boolean selectionChangedExternally = newSelStart != mInputLogic.mConnection.getExpectedSelectionStart()
+                || newSelEnd != mInputLogic.mConnection.getExpectedSelectionEnd();
+        if (selectionChangedExternally) mDictationEditGuard.onUserEdit();
+        final boolean userChangedSelection = isInputViewShown()
                 && mInputLogic.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
-                composingSpanStart, composingSpanEnd, settingsValues)) {
+                composingSpanStart, composingSpanEnd, settingsValues);
+        if (userChangedSelection) {
             // we don't want to update a manually set shift state if selection changed towards one side
             // because this may end the manual shift, which is unwanted in case of shift + arrow keys for changing selection
             // todo: this is not fully implemented yet, and maybe should be behind a setting
@@ -1495,6 +1499,7 @@ public class LatinIME extends InputMethodService implements
             }
             return;
         }
+        mDictationEditGuard.onUserEdit();
         final InputTransaction completeInputTransaction =
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event,
                         mKeyboardSwitcher.getKeyboardShiftMode(),
@@ -1504,6 +1509,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onTextInput(final String rawText) {
+        mDictationEditGuard.onUserEdit();
         // TODO: have the keyboard pass the correct key code when we need it.
         final Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);
         final InputTransaction completeInputTransaction =
@@ -1515,6 +1521,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onStartBatchInput() {
+        mDictationEditGuard.onUserEdit();
         mInputLogic.onStartBatchInput(mSettings.getCurrent(), mKeyboardSwitcher, mHandler);
         mGestureConsumer.onGestureStarted(mRichImm.getCurrentSubtypeLocale(), mKeyboardSwitcher.getKeyboard());
     }

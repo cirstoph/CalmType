@@ -14,9 +14,14 @@ class DictationEditGuard {
         lastPartial = text
     }
 
+    fun onUserEdit() {
+        userEdit = true
+    }
+
     fun isUserEdit(currentComposing: String): Boolean {
         if (userEdit) return true
         if (currentComposing == lastPartial) return false
+        if (lastPartial.isNotEmpty() && currentComposing.isEmpty()) return false
         userEdit = true
         return true
     }

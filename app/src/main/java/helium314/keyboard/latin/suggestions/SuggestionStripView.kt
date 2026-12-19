@@ -541,11 +541,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             if (fill == null || stroke == null) {
                 if (dictationIndicatorApplied) key.background = null
             } else {
-                key.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor(fill))
-                    setStroke(2.dpToPx(resources), Color.parseColor(stroke))
-                }
+                key.background = DictationIndicatorDrawable(
+                    Color.parseColor(fill),
+                    Color.parseColor(stroke),
+                    2.dpToPx(resources).toFloat(),
+                )
                 dictationIndicatorApplied = true
             }
             key.contentDescription = context.getString(label)
@@ -587,6 +587,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         copy.isActivated = original.isActivated
         setupKey(copy, Settings.getValues().mColors)
         pinnedKeys.addView(copy)
+        if (pinnedKey == ToolbarKey.VOICE) {
+            wireMicPushToTalk(copy)
+            updateDictationIndicator()
+        }
     }
 
     private fun setupKey(view: ImageButton, colors: Colors) {
@@ -616,7 +620,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                     listener.onMicRelease()
                     true
                 }
-                else -> false
+                else -> true
             }
         }
     }

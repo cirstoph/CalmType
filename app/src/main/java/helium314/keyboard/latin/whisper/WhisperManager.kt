@@ -42,6 +42,7 @@ class WhisperManager(private val context: Context) {
     var onPartialResult: ((String) -> Unit)? = null
     var onCancelled: (() -> Unit)? = null
     var onModelMissing: (() -> Unit)? = null
+    var onMicrophonePermissionRequired: (() -> Unit)? = null
     var onModelReadyChanged: ((Boolean) -> Unit)? = null
     var onStateChanged: ((RecordingState) -> Unit)? = null
 
@@ -128,6 +129,7 @@ class WhisperManager(private val context: Context) {
             sessionActive = false
             onStateChanged?.invoke(RecordingState.IDLE)
             Toast.makeText(context, R.string.dictation_microphone_permission, Toast.LENGTH_SHORT).show()
+            onMicrophonePermissionRequired?.invoke()
             return
         }
         startLocalRecording()

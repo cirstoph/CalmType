@@ -85,6 +85,7 @@ import helium314.keyboard.latin.utils.SubtypeLocaleUtils;
 import helium314.keyboard.latin.utils.SubtypeSettings;
 import helium314.keyboard.latin.utils.SubtypeState;
 import helium314.keyboard.latin.utils.ToolbarMode;
+import helium314.keyboard.settings.SettingsActivity;
 import helium314.keyboard.settings.SettingsActivity2;
 import kotlin.Unit;
 
@@ -585,6 +586,10 @@ public class LatinIME extends InputMethodService implements
         mWhisperManager.setOnModelMissing(() -> {
             // the settings home shows the download card on top (ModelCard)
             launchSettings();
+            return Unit.INSTANCE;
+        });
+        mWhisperManager.setOnMicrophonePermissionRequired(() -> {
+            launchSettings(SettingsActivity.EXTRA_REQUEST_MIC_PERMISSION);
             return Unit.INSTANCE;
         });
         mWhisperManager.setOnModelReadyChanged(ready -> {
@@ -1795,6 +1800,10 @@ public class LatinIME extends InputMethodService implements
     }
 
     void launchSettings() {
+        launchSettings(null);
+    }
+
+    private void launchSettings(final String extraKey) {
         mInputLogic.commitTyped(mSettings.getCurrent(), LastComposedWord.NOT_A_SEPARATOR);
         requestHideSelf(0);
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
@@ -1806,6 +1815,7 @@ public class LatinIME extends InputMethodService implements
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        if (extraKey != null) intent.putExtra(extraKey, true);
         startActivity(intent);
     }
 

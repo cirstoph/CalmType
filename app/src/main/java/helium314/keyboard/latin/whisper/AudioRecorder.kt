@@ -34,22 +34,45 @@ class AudioRecorder {
 
         synchronized(this) { sampleCount = 0 }
 
-        val bufferSize = AudioRecord.getMinBufferSize(
+        val minBufferSize = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT
-        ) * 4
-
-        val recorder = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            bufferSize
         )
+        if (minBufferSize <= 0) {
+            Log.e(TAG, "AudioRecord invalid buffer size: $minBufferSize")
+            return false
+        }
+        val bufferSize = minBufferSize * 4
+
+        val recorder = try {
+            AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bufferSize
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "AudioRecord failed to initialize", e)
+            return false
+        }
 
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
             Log.e(TAG, "AudioRecord failed to initialize")
+            recorder.release()
+            return false
+        }
+
+        try {
+            recorder.startRecording()
+        } catch (e: Exception) {
+            Log.e(TAG, "AudioRecord failed to start", e)
+            recorder.release()
+            return false
+        }
+        if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+            Log.e(TAG, "AudioRecord did not enter recording state")
             recorder.release()
             return false
         }
@@ -59,7 +82,6 @@ class AudioRecorder {
 
         recordingThread = Thread({
             val buffer = ShortArray(bufferSize / 2)
-            recorder.startRecording()
             Log.d(TAG, "Recording started")
 
             while (isRecording) {

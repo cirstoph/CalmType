@@ -41,6 +41,7 @@ class WhisperManager(private val context: Context) {
     var onTranscriptionResult: ((String) -> Unit)? = null
     var onPartialResult: ((String) -> Unit)? = null
     var onCancelled: (() -> Unit)? = null
+    var onRecordingFinished: (() -> Unit)? = null
     var onModelMissing: (() -> Unit)? = null
     var onMicrophonePermissionRequired: (() -> Unit)? = null
     var onModelReadyChanged: ((Boolean) -> Unit)? = null
@@ -166,12 +167,15 @@ class WhisperManager(private val context: Context) {
             return
         }
         if (vad == null) vad = SherpaClient.createVad(context.assets)
+        val sessionLanguage = language
+        val sessionPostProcessOptions = postProcessOptions
         lateinit var transcriber: StreamingTranscriber
         transcriber = StreamingTranscriber(
             client,
             vad,
             liveText,
-            language,
+            sessionLanguage,
+            postProcess = { raw -> TranscriptPostProcessor.process(raw, sessionLanguage, sessionPostProcessOptions) },
             onSegment = { fullText ->
                 scope.launch {
                     if (session == generation && sessionActive) emitSegment(fullText)
@@ -212,15 +216,13 @@ class WhisperManager(private val context: Context) {
         }
     }
 
-    private fun emitSegment(rawText: String) {
-        val fullText = postProcess(rawText)
+    private fun emitSegment(fullText: String) {
         val delta = textAccumulator.segment(fullText)
-        FileLogger.log(TAG, "emitSegment: ${rawText.length} -> ${delta.length} new chars")
+        FileLogger.log(TAG, "emitSegment: ${fullText.length} -> ${delta.length} new chars")
         onTranscriptionResult?.invoke(delta)
     }
 
-    private fun emitPartial(rawText: String) {
-        val fullText = postProcess(rawText)
+    private fun emitPartial(fullText: String) {
         onPartialResult?.invoke(textAccumulator.partial(fullText))
     }
 
@@ -247,15 +249,13 @@ class WhisperManager(private val context: Context) {
         transcriber.finish {
             scope.launch {
                 if (session != generation) return@launch
+                onRecordingFinished?.invoke()
                 isTranscribing = false
                 sessionActive = false
                 onStateChanged?.invoke(RecordingState.IDLE)
             }
         }
     }
-
-    private fun postProcess(rawText: String): String =
-        TranscriptPostProcessor.process(rawText, language, postProcessOptions)
 
     @Synchronized
     private fun loadSherpaSync(): Boolean = loadSherpaInternal()

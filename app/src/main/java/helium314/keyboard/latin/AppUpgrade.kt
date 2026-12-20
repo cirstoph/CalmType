@@ -31,6 +31,7 @@ import helium314.keyboard.latin.utils.ScriptUtils.script
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import helium314.keyboard.latin.utils.ToolbarKey
+import helium314.keyboard.latin.utils.addPinnedKey
 import helium314.keyboard.latin.utils.defaultPinnedToolbarPref
 import helium314.keyboard.latin.utils.getResourceSubtypes
 import helium314.keyboard.latin.utils.locale
@@ -597,6 +598,20 @@ object AppUpgrade {
                 putBoolean(Settings.PREF_SUGGEST_PUNCTUATION,
                     !prefs.getBoolean(Settings.PREF_BIGRAM_PREDICTIONS, Defaults.PREF_BIGRAM_PREDICTIONS))
             }
+        }
+        if (oldVersion == 10000) {
+            val enabledSubtypes = prefs.getString(Settings.PREF_ENABLED_SUBTYPES, Defaults.PREF_ENABLED_SUBTYPES)!!
+                .split(Separators.SETS)
+                .filter { it.isNotEmpty() }
+                .toMutableSet()
+            enabledSubtypes.add(Defaults.CALMTYPE_DEFAULT_SUBTYPE)
+            prefs.edit {
+                putString(Settings.PREF_ENABLED_SUBTYPES, enabledSubtypes.sorted().joinToString(Separators.SETS))
+                putString(Settings.PREF_SELECTED_SUBTYPE, Defaults.CALMTYPE_DEFAULT_SUBTYPE)
+                putBoolean(Settings.PREF_VIBRATE_ON, true)
+            }
+            addPinnedKey(prefs, ToolbarKey.VOICE)
+            SubtypeSettings.reloadEnabledSubtypes(context)
         }
         upgradeToolbarPrefs(prefs)
         LayoutUtilsCustom.onLayoutFileChanged() // just to be sure

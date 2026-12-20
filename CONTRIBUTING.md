@@ -7,8 +7,8 @@ CalmType is a focused HeliBoard fork with local, continuous dictation. Keyboard 
 Use JDK 21 and Android SDK 35:
 
 ```bash
-./gradlew testDebugUnitTest assembleDebug
-./gradlew :app:testDebugUnitTest --tests "helium314.keyboard.latin.whisper.*"
+./gradlew testRunTestsUnitTest assembleDebug --stacktrace
+./gradlew :app:testRunTestsUnitTest --tests "helium314.keyboard.latin.whisper.*"
 ```
 
 CI runs both tasks and uploads the debug APK. Device testing is still required for microphone, cursor, and IME lifecycle behavior.

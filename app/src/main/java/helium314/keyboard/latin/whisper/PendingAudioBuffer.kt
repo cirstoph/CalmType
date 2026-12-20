@@ -5,6 +5,8 @@ class PendingAudioBuffer(initialCapacity: Int) {
     private var samples = FloatArray(initialCapacity)
     var size: Int = 0
         private set
+    var absoluteStart = 0L
+        private set
 
     fun append(newSamples: FloatArray) {
         if (size + newSamples.size > samples.size) {
@@ -19,11 +21,18 @@ class PendingAudioBuffer(initialCapacity: Int) {
         val remaining = size - removed
         if (remaining > 0) System.arraycopy(samples, removed, samples, 0, remaining)
         size = remaining
+        absoluteStart += removed
+    }
+
+    fun consumeSegment(segmentStart: Long, segmentLength: Int) {
+        val count = (segmentStart + segmentLength - absoluteStart).coerceIn(0L, size.toLong()).toInt()
+        consume(count)
     }
 
     fun snapshot(): FloatArray = samples.copyOf(size)
 
     fun clear() {
         size = 0
+        absoluteStart = 0L
     }
 }

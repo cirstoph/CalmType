@@ -127,10 +127,22 @@ class DictationTextAccumulatorTest {
         assertEquals(" Welt!", accumulator.segment("Hallo Welt!"))
     }
 
-    @Test fun changedContextFallsBackToFullText() {
+    @Test fun changedContextDoesNotDuplicateEmittedText() {
         val accumulator = DictationTextAccumulator()
         accumulator.segment("Hello world")
-        assertEquals("Goodbye", accumulator.segment("Goodbye"))
+        assertEquals("", accumulator.segment("Goodbye"))
+        assertEquals("", accumulator.partial("Goodbye"))
+    }
+
+    @Test fun processedSegmentsKeepAStablePrefix() {
+        val accumulator = DictationTextAccumulator()
+        val options = PostProcessOptions()
+        val first = TranscriptPostProcessor.process("Dies ist ein Beispiel", "de", options)
+        val second = TranscriptPostProcessor.process("Text 1, 2, 3", "de", options)
+        val fullText = TranscriptPostProcessor.joinSegments(first, second, "de")
+        assertEquals(first, accumulator.segment(first))
+        assertEquals(" $second", accumulator.segment(fullText))
+        assertEquals("", accumulator.partial(fullText))
     }
 
     @Test fun resetStartsANewDictation() {

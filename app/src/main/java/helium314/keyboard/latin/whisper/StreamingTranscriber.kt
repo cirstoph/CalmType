@@ -16,6 +16,7 @@ class StreamingTranscriber(
     private val vad: Vad?,
     private val livePartials: Boolean,
     private val language: String,
+    private val postProcess: (String) -> String,
     private val onSegment: (String) -> Unit,
     private val onPartial: (String) -> Unit,
 ) {
@@ -42,9 +43,10 @@ class StreamingTranscriber(
     private fun drainSegments(vad: Vad): Boolean {
         var any = false
         while (!vad.empty()) {
-            val audio = vad.front().samples
+            val segment = vad.front()
+            val audio = segment.samples
+            pending.consumeSegment(segment.start, audio.size)
             vad.pop()
-            pending.consume(audio.size)
             any = true
             executor.execute { commitSegment(audio) }
         }
@@ -62,7 +64,7 @@ class StreamingTranscriber(
         executor.execute {
             try {
                 if (finished || discarded) return@execute
-                val live = sherpa.transcribe(audio)
+                val live = postProcess(sherpa.transcribe(audio))
                 if (live.isNotBlank() && !finished && !discarded) {
                     onPartial(join(committedText(), live))
                 }
@@ -77,7 +79,7 @@ class StreamingTranscriber(
     private fun commitSegment(audio: FloatArray) {
         if (discarded) return
         val text = try {
-            sherpa.transcribe(audio)
+            postProcess(sherpa.transcribe(audio))
         } catch (e: Exception) {
             Log.w(TAG, "Segment decode failed", e)
             ""
@@ -93,19 +95,12 @@ class StreamingTranscriber(
     }
 
     fun finish(onComplete: () -> Unit) {
-        val tail: FloatArray
         synchronized(this) {
             finished = true
-            if (vad != null) {
-                vad.flush()
-                drainSegments(vad)
-                vad.reset()
-            }
-            tail = pending.snapshot()
             pending.clear()
+            vad?.let { it.clear(); it.reset() }
         }
         executor.execute {
-            if (tail.isNotEmpty()) commitSegment(tail)
             if (!discarded) onComplete()
         }
         executor.shutdown()

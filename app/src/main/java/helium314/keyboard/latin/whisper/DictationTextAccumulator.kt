@@ -19,6 +19,9 @@ class DictationTextAccumulator {
         return delta
     }
 
-    private fun String.tailAfter(prefix: String): String =
-        if (prefix.isNotEmpty() && startsWith(prefix)) substring(prefix.length) else this
+    private fun String.tailAfter(prefix: String): String = when {
+        prefix.isEmpty() -> this
+        startsWith(prefix) -> substring(prefix.length)
+        else -> ""
+    }
 }

@@ -43,6 +43,36 @@ class PendingAudioBufferTest {
         assertEquals(listOf(2f, 3f), buffer.snapshot().toList())
     }
 
+    @Test fun segmentConsumeIncludesLeadingAudio() {
+        val buffer = PendingAudioBuffer(4)
+        buffer.append(FloatArray(10) { it.toFloat() })
+        buffer.consumeSegment(segmentStart = 6L, segmentLength = 4)
+        assertEquals(0, buffer.size)
+        assertEquals(10L, buffer.absoluteStart)
+    }
+
+    @Test fun consecutiveSegmentsKeepOnlyFollowingAudio() {
+        val buffer = PendingAudioBuffer(4)
+        buffer.append(FloatArray(20) { it.toFloat() })
+        buffer.consumeSegment(segmentStart = 5L, segmentLength = 5)
+        assertEquals(10, buffer.size)
+        assertEquals(10L, buffer.absoluteStart)
+        assertEquals((10 until 20).map { it.toFloat() }, buffer.snapshot().toList())
+        buffer.consumeSegment(segmentStart = 10L, segmentLength = 5)
+        assertEquals(5, buffer.size)
+        assertEquals(15L, buffer.absoluteStart)
+        assertEquals((15 until 20).map { it.toFloat() }, buffer.snapshot().toList())
+    }
+
+    @Test fun oldSegmentDoesNotMoveBufferPositionBackwards() {
+        val buffer = PendingAudioBuffer(4)
+        buffer.append(FloatArray(10) { it.toFloat() })
+        buffer.consumeSegment(segmentStart = 5L, segmentLength = 5)
+        buffer.consumeSegment(segmentStart = 0L, segmentLength = 5)
+        assertEquals(0, buffer.size)
+        assertEquals(10L, buffer.absoluteStart)
+    }
+
     @Test fun clearResetsSizeButKeepsUsable() {
         val buffer = PendingAudioBuffer(2)
         buffer.append(floatArrayOf(1f, 2f, 3f))

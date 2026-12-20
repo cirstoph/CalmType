@@ -583,6 +583,11 @@ public class LatinIME extends InputMethodService implements
             mDictationEditGuard.reset();
             return Unit.INSTANCE;
         });
+        mWhisperManager.setOnRecordingFinished(() -> {
+            mInputLogic.mConnection.finishComposingText();
+            mDictationEditGuard.reset();
+            return Unit.INSTANCE;
+        });
         mWhisperManager.setOnModelMissing(() -> {
             // the settings home shows the download card on top (ModelCard)
             launchSettings();

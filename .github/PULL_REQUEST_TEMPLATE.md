@@ -6,7 +6,7 @@
 - [ ] No dictated text in logs, toasts, or crash reports
 - [ ] No secret or API key in the diff
 - [ ] No cloud, AI-action, voice-order, keep-alive, or updater code reintroduced
-- [ ] Unit tests pass (`./gradlew testDebugUnitTest`)
+- [ ] Unit tests pass (`./gradlew testRunTestsUnitTest`)
 - [ ] Microphone and cursor behavior tested on a physical device, or explicitly marked untested
 
 See [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md).

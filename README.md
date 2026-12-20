@@ -17,7 +17,7 @@ CalmType is a simple Android keyboard with continuous, private, on-device dictat
 |---|---|
 | Green | Model loaded and ready |
 | Red | Listening and continuously transcribing |
-| Amber | Final transcription after you stop |
+| Amber | Finishing already queued transcription after you stop |
 | Neutral | Model not loaded; download it in Settings → Dictation |
 
 ## First setup
@@ -41,7 +41,7 @@ The model is cached while the CalmType process is alive. There is no permanent n
 Requirements: JDK 21, Android SDK 35, NDK `28.0.13004108`.
 
 ```bash
-./gradlew testDebugUnitTest assembleDebug
+./gradlew testRunTestsUnitTest assembleDebug --stacktrace
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/`. CI runs the same tests and build on every push and pull request and uploads the `CalmType-debug` artifact.

@@ -145,6 +145,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private long mStartTime;
     private boolean mInHorizontalSwipe = false;
     private boolean mInVerticalSwipe = false;
+    private boolean mInSpaceSelection = false;
+    private boolean mSpaceSelectionMoved = false;
 
     // true if keyboard layout has been changed.
     private boolean mKeyboardLayoutHasBeenChanged;
@@ -758,6 +760,26 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         };
     }
 
+    private boolean shouldStartSpaceSelection(final Key key) {
+        return key.getCode() == Constants.CODE_SPACE && mKeySwipeAllowed && key.getPopupKeys() == null
+                && Settings.getValues().mSpaceSwipeHorizontal == KeyboardActionListener.SWIPE_MOVE_CURSOR;
+    }
+
+    private void resetSpaceSelection() {
+        if (mInSpaceSelection) sListener.onEndSpaceSelection();
+        mInSpaceSelection = false;
+        mSpaceSelectionMoved = false;
+    }
+
+    private void cancelSpaceSelection() {
+        if (!mInSpaceSelection) return;
+        resetSpaceSelection();
+        mKeySwipeAllowed = false;
+        sInKeySwipe = false;
+        mInHorizontalSwipe = false;
+        mInVerticalSwipe = false;
+    }
+
     private void onGestureMoveEvent(final int x, final int y, final long eventTime,
             final boolean isMajorEvent, final Key key) {
         if (!mIsDetectingGesture || sInKeySwipe) {
@@ -935,6 +957,28 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             int dX = x - mStartX;
             int dY = y - mStartY;
 
+            if (mInSpaceSelection) {
+                final int stepsX = dX / sPointerStep;
+                final int stepsY = dY / sPointerStep;
+                if (stepsX != 0 && abs(dX) >= abs(dY)) {
+                    if (!mInHorizontalSwipe) {
+                        sTimerProxy.cancelKeyTimersOf(this);
+                        mInHorizontalSwipe = true;
+                    }
+                    mSpaceSelectionMoved = true;
+                    if (sListener.onMoveSpaceSelection(stepsX)) {
+                        mStartX += stepsX * sPointerStep;
+                    }
+                } else if (stepsY != 0) {
+                    if (!mInVerticalSwipe) {
+                        sTimerProxy.cancelKeyTimersOf(this);
+                        mInVerticalSwipe = true;
+                    }
+                    mSpaceSelectionMoved = true;
+                }
+                return;
+            }
+
             // Vertical movement
             int stepsY = dY / sPointerStep;
             if (stepsY != 0 && abs(dX) < abs(dY) && !mInHorizontalSwipe) {
@@ -1058,7 +1102,29 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         // Release the last pressed key.
         setReleasedKeyGraphics(currentKey, true);
 
-        if (mInHorizontalSwipe && currentKey.getCode() == KeyCode.DELETE) {
+        if (mInSpaceSelection) {
+            final boolean selectionMoved = mSpaceSelectionMoved;
+            resetSpaceSelection();
+            if (selectionMoved) {
+                mKeySwipeAllowed = false;
+                sInKeySwipe = false;
+                mInHorizontalSwipe = false;
+                mInVerticalSwipe = false;
+                sListener.onEndSpaceSwipe();
+                return;
+            }
+            if (currentKey != null && currentKey.getCode() == Constants.CODE_SPACE
+                    && Settings.getValues().mSpaceForLangChange
+                    && sListener.onCustomRequest(Constants.CUSTOM_CODE_SHOW_INPUT_METHOD_PICKER)) {
+                mKeySwipeAllowed = false;
+                sInKeySwipe = false;
+                cancelKeyTracking();
+                sListener.onReleaseKey(currentKey.getCode(), false);
+                return;
+            }
+        }
+
+        if (mInHorizontalSwipe && currentKey != null && currentKey.getCode() == KeyCode.DELETE) {
             sListener.onUpWithDeletePointerActive();
         }
 
@@ -1132,6 +1198,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
         sListener.onLongPressKey(key.getCode());
+        if (shouldStartSpaceSelection(key) && sListener.onStartSpaceSelection()) {
+            mInSpaceSelection = true;
+            mSpaceSelectionMoved = false;
+            setReleasedKeyGraphics(key, false);
+            return;
+        }
         if (key.hasNoPanelAutoPopupKey()) {
             cancelKeyTracking();
             final int popupKeyCode = key.getPopupKeys()[0].mCode;
@@ -1173,6 +1245,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void cancelKeyTracking() {
+        cancelSpaceSelection();
         resetKeySelectionByDraggingFinger();
         cancelTrackingForAction();
         setReleasedKeyGraphics(mCurrentKey, true);
@@ -1191,6 +1264,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void onCancelEventInternal() {
+        cancelSpaceSelection();
         sTimerProxy.cancelKeyTimersOf(this);
         setReleasedKeyGraphics(mCurrentKey, true);
         resetKeySelectionByDraggingFinger();

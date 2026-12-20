@@ -1082,7 +1082,7 @@ New dictionary:
     <!-- CalmType dictation -->
     <string name="whisper_settings_title">Dictation</string>
     <string name="whisper_language_title">Dictation language</string>
-    <string name="whisper_active">Ready</string>
+    <string name="whisper_installed">Installed</string>
     <string name="whisper_delete">Delete model</string>
     <string name="whisper_download_failed">Download failed. Check your connection and try again.</string>
     <string name="dictation_mic_mode_title">Mic button</string>
@@ -1095,7 +1095,7 @@ New dictionary:
     <string name="dictation_microphone_permission">Microphone permission is required for dictation</string>
     <string name="dictation_microphone_unavailable">Microphone unavailable</string>
     <string name="dictation_model_load_failed">Could not load the dictation model. Try downloading it again.</string>
-    <string name="dictation_language_summary">Nemotron supports 40 language locales. A fixed language is recommended for live dictation; the selection also controls cleanup and spoken punctuation.</string>
+    <string name="dictation_language_summary">The model supports 40 language locales; CalmType offers Auto, DE, EN, FR, and NL. A fixed language is recommended and controls cleanup and spoken punctuation.</string>
     <string name="dictation_model_description">On-device · 40 language locales · German supported · no audio leaves your phone</string>
     <string name="dictation_mic_ready">Dictation ready</string>
     <string name="dictation_mic_recording">Listening and transcribing</string>

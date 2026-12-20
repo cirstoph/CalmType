@@ -52,8 +52,13 @@ class NemotronClient(modelDir: File) {
     @Synchronized
     fun createStream(language: String): OnlineStream {
         val stream = recognizer.createStream()
-        stream.setOption("language", language)
-        return stream
+        try {
+            stream.setOption("language", language)
+            return stream
+        } catch (e: Exception) {
+            runCatching { stream.release() }
+            throw e
+        }
     }
 
     @Synchronized

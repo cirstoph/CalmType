@@ -15,7 +15,7 @@ Provisional text appears at the cursor while speaking. You can type between phra
 
 ## Privacy
 
-Audio and transcription stay on the device. `INTERNET` is used only for the pinned Hugging Face model download. Diagnostic logs contain durations and sizes, never dictated text.
+Audio and transcription stay on the device. `INTERNET` is used only for the pinned Hugging Face model download. Diagnostic logs contain durations and sizes, never dictated text. Manual backups and exported logs can contain personal data; review them before sharing.
 
 ## Build and test
 

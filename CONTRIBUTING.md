@@ -22,15 +22,17 @@ app/src/main/java/helium314/keyboard/latin/whisper/
 ├── StreamingTranscriber.kt     # native partials, endpoints, stream shutdown
 ├── StreamingTranscriptState.kt # pure partial/segment text state
 ├── DictationTextAccumulator.kt # emitted deltas versus provisional tails
+├── DictationLanguage.kt        # shared language options for both settings UIs
 ├── NemotronModel.kt            # pinned revision, file sizes, migration
 ├── NemotronModelManager.kt     # resumable download and validation
 ├── AudioRecorder.kt            # 16 kHz mono capture without audio accumulation
+├── FileLogger.kt               # size-limited, thread-safe diagnostic logging
 ├── TranscriptPostProcessor.kt  # cleanup, punctuation, spacing, capitalization
 ├── MicPressTracker.kt          # tap/hold semantics
 └── DictationPrefs.kt           # dictation preferences
 ```
 
-`LatinIME.java` inserts segment deltas and provisional text. `DictationEditGuard.kt` protects manual edits. `SuggestionStripView.kt` renders the mic indicator.
+`LatinIME.java` inserts segment deltas and provisional text. `DictationEditGuard.kt` protects manual edits. `SuggestionStripView.kt` renders the mic indicator. `settings/preferences/RestorePath.kt` confines restored ZIP entries to the intended directory and has traversal tests.
 
 ## Repository rules
 
@@ -39,4 +41,5 @@ app/src/main/java/helium314/keyboard/latin/whisper/
 - Keep the local-only feature set: no cloud engines, AI actions, voice orders, background keep-alive, or in-app updater.
 - Preserve GPL, upstream attribution, and third-party model licenses.
 - Update README, this guide, and NOTICE when architecture or models change; delete obsolete files and avoid committing build outputs or scratch documents.
-- `scripts/release.sh` is the release entry point; CI is defined in `.github/workflows/build.yml`.
+- `./scripts/release.sh` is the release entry point and requires a clean tree, non-empty signing properties, authenticated `gh`, and `apksigner`; CI is defined in `.github/workflows/build.yml`.
+- The historical `whisper` package and preference keys remain for compatibility. Use CalmType/Dictation terminology in new user-visible text rather than renaming stored keys casually.

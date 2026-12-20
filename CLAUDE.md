@@ -17,6 +17,8 @@ Excluded deliberately: cloud transcription, Gemini actions, send/cancel voice or
 - `latin/whisper/NemotronModel.kt`: pinned model revision, exact file sizes, and legacy-model migration.
 - `latin/whisper/NemotronModelManager.kt`: resumable model downloads and validation.
 - `latin/whisper/WhisperManager.kt`: recording sessions, model readiness, and callbacks.
+- `latin/whisper/FileLogger.kt`: synchronized, size-limited diagnostic logging with one previous log retained.
+- `settings/preferences/RestorePath.kt`: canonical restore-path confinement with traversal tests.
 - `latin/LatinIME.java` and `DictationEditGuard.kt`: cursor insertion and manual-edit protection.
 - `settings/screens/WhisperScreen.kt`: dictation settings and model download.
 
@@ -38,6 +40,7 @@ CI (`.github/workflows/build.yml`) runs the full command and uploads `CalmType-d
 - Never log dictated text or secrets.
 - Preserve GPL, upstream attribution, and model licenses.
 - Update README, CONTRIBUTING, and NOTICE when the model or architecture changes; remove obsolete code and status documents instead of leaving stale duplicates.
+- Keep historical `whisper` package and preference keys for compatibility; use CalmType/Dictation terminology in new user-visible text.
 - Stage exact task paths only and review the diff before committing.
 - The sandbox commit signer must authorize `cirstoph/CalmType`; do not bypass a signing rejection.
 - Record device verification in the PR with APK/commit, phone/Android version, observed behavior, and remaining issues. Never claim untested device behavior passed.

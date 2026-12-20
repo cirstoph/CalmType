@@ -95,21 +95,21 @@ class NemotronModelManager(private val context: Context) {
                 target.delete()
                 return@repeat
             }
+            var connection: HttpURLConnection? = null
             try {
-                val connection = openConnectionFollowRedirects(file.url, offset)
-                val code = connection.responseCode
+                val current = openConnectionFollowRedirects(file.url, offset)
+                connection = current
+                val code = current.responseCode
                 if (offset > 0L && code == HttpURLConnection.HTTP_OK) {
-                    connection.disconnect()
                     target.delete()
                     return@repeat
                 }
                 if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
                     Log.w(TAG, "HTTP $code for ${file.name}")
-                    connection.disconnect()
                     return@repeat
                 }
                 val append = offset > 0L && code == HttpURLConnection.HTTP_PARTIAL
-                connection.inputStream.use { input ->
+                current.inputStream.use { input ->
                     FileOutputStream(target, append).use { output ->
                         val buffer = ByteArray(64 * 1024)
                         while (true) {
@@ -120,11 +120,12 @@ class NemotronModelManager(private val context: Context) {
                         }
                     }
                 }
-                connection.disconnect()
                 if (target.length() == file.expectedSize) return true
                 Log.w(TAG, "Incomplete ${file.name}: ${target.length()} / ${file.expectedSize} bytes")
             } catch (e: Exception) {
                 Log.w(TAG, "Download attempt ${attempt + 1} failed for ${file.name}", e)
+            } finally {
+                connection?.disconnect()
             }
             if (attempt < MAX_DOWNLOAD_ATTEMPTS - 1) Thread.sleep(500L * (attempt + 1))
         }
@@ -134,20 +135,25 @@ class NemotronModelManager(private val context: Context) {
     private fun openConnectionFollowRedirects(urlString: String, rangeStart: Long): HttpURLConnection {
         var currentUrl = urlString
         repeat(MAX_REDIRECTS) {
+            require(currentUrl.startsWith("https://")) { "Only HTTPS model downloads are allowed" }
             val connection = URL(currentUrl).openConnection() as HttpURLConnection
-            connection.connectTimeout = 30_000
-            connection.readTimeout = 60_000
-            connection.instanceFollowRedirects = false
-            connection.setRequestProperty("User-Agent", "CalmType/1.0")
-            if (rangeStart > 0L) connection.setRequestProperty("Range", "bytes=$rangeStart-")
-            connection.connect()
-            val code = connection.responseCode
-            if (code !in 300..399) return connection
-            val location = connection.getHeaderField("Location")
-                ?: throw Exception("Redirect without Location header")
-            connection.disconnect()
-            currentUrl = if (location.startsWith("http")) location
-            else URL(URL(currentUrl), location).toString()
+            try {
+                connection.connectTimeout = 30_000
+                connection.readTimeout = 60_000
+                connection.instanceFollowRedirects = false
+                connection.setRequestProperty("User-Agent", "CalmType/1.0")
+                if (rangeStart > 0L) connection.setRequestProperty("Range", "bytes=$rangeStart-")
+                connection.connect()
+                val code = connection.responseCode
+                if (code !in 300..399) return connection
+                val location = connection.getHeaderField("Location")
+                    ?: throw Exception("Redirect without Location header")
+                connection.disconnect()
+                currentUrl = URL(URL(currentUrl), location).toString()
+            } catch (e: Exception) {
+                connection.disconnect()
+                throw e
+            }
         }
         throw Exception("Too many redirects ($MAX_REDIRECTS)")
     }

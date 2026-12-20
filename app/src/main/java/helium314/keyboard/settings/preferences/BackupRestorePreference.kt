@@ -184,12 +184,14 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
                             if (entry.name.startsWith("unprotected${File.separator}")) {
                                 val adjustedName = entry.name.substringAfter("unprotected${File.separator}")
                                 if (backupFilePatterns.any { adjustedName.matches(it) }) {
-                                    val file = File(deviceProtectedFilesDir, adjustedName)
-                                    FileUtils.copyStreamToNewFile(zip, file)
+                                    resolveRestoreFile(deviceProtectedFilesDir, adjustedName)?.let {
+                                        FileUtils.copyStreamToNewFile(zip, it)
+                                    }
                                 }
                             } else if (backupFilePatterns.any { entry.name.matches(it) }) {
-                                val file = File(filesDir, entry.name)
-                                FileUtils.copyStreamToNewFile(zip, file)
+                                resolveRestoreFile(filesDir, entry.name)?.let {
+                                    FileUtils.copyStreamToNewFile(zip, it)
+                                }
                             } else if (entry.name == Database.NAME) {
                                 FileUtils.copyStreamToNewFile(zip, restoredDb)
                             } else if (entry.name == PREFS_FILE_NAME) {

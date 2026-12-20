@@ -1,0 +1,4 @@
+* Hardened backup restore against entries outside the target directory
+* Improved diagnostic log rotation and thread safety
+* Updated CI actions and added release signature/preflight checks
+* Centralized language options, clarified model status, and removed stale branding/screenshots

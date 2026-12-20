@@ -272,5 +272,6 @@ class WhisperManager(private val context: Context) {
         streaming?.discard()
         streaming = null
         scope.cancel()
+        FileLogger.close()
     }
 }

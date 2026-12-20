@@ -58,7 +58,7 @@ fun ModelDownloadControls(showDelete: Boolean) {
                 Text(stringResource(R.string.dictation_model_download_size, sizeMB))
             }
         }
-        if (showDelete && state is State.Installed) {
+        if (showDelete && (state is State.Installed || state is State.Failed)) {
             TextButton(onClick = { ModelDownloadManager.delete(context) }) {
                 Text(stringResource(R.string.whisper_delete), color = MaterialTheme.colorScheme.error)
             }

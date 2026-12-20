@@ -26,7 +26,10 @@ object NemotronHolder {
 
     @Synchronized
     fun release() {
-        client?.release()
-        client = null
+        try {
+            client?.release()
+        } finally {
+            client = null
+        }
     }
 }

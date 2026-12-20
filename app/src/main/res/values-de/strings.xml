@@ -446,7 +446,7 @@
     <string name="layout_functional_keys_khipro" tools:keep="@string/layout_functional_keys">Funktionale Tasten (Khipro)</string>
     <string name="whisper_settings_title">Diktieren</string>
     <string name="whisper_language_title">Diktatsprache</string>
-    <string name="whisper_active">Bereit</string>
+    <string name="whisper_installed">Installiert</string>
     <string name="whisper_delete">Modell löschen</string>
     <string name="whisper_download_failed">Download fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="dictation_mic_mode_title">Mikrofontaste</string>
@@ -459,7 +459,7 @@
     <string name="dictation_microphone_permission">Für das Diktieren wird die Mikrofonberechtigung benötigt</string>
     <string name="dictation_microphone_unavailable">Mikrofon nicht verfügbar</string>
     <string name="dictation_model_load_failed">Das Diktatmodell konnte nicht geladen werden. Lade es erneut herunter.</string>
-    <string name="dictation_language_summary">Nemotron unterstützt 40 Sprachen und regionale Varianten. Für Live-Diktate ist eine feste Sprache empfohlen; die Auswahl steuert auch Bereinigung und gesprochene Satzzeichen.</string>
+    <string name="dictation_language_summary">Das Modell unterstützt 40 Sprachvarianten; CalmType bietet Auto, DE, EN, FR und NL. Eine feste Sprache wird empfohlen und steuert Bereinigung sowie gesprochene Satzzeichen.</string>
     <string name="dictation_model_description">Auf dem Gerät · 40 Sprachvarianten · Deutsch unterstützt · keine Audioübertragung</string>
     <string name="dictation_mic_ready">Diktat bereit</string>
     <string name="dictation_mic_recording">Zuhören und transkribieren</string>

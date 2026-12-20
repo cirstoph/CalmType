@@ -16,5 +16,5 @@ app/.attach_*
 fastlane/Appfile
 tools/*.txt
 
-# scratch space pour exploration sherpa-onnx (APK pull, AAR brut, sources demo)
+# Local sherpa-onnx exploration artifacts
 .tmp-sherpa/

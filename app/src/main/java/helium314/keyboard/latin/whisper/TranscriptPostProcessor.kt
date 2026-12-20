@@ -28,7 +28,7 @@ data class PostProcessOptions(
 /**
  * Cleans what the speech model returns before it is typed: user replacements, filler words,
  * spoken punctuation ("point d'interrogation", "new line"), spacing and sentence capitals.
- * Pure text processing, unit-tested, shared by the local and the cloud engines.
+ * Pure text processing, unit-tested, shared by the local dictation components.
  */
 object TranscriptPostProcessor {
 

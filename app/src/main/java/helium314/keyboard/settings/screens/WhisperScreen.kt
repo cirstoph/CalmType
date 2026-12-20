@@ -39,6 +39,7 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.BackButton
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.whisper.DictationLanguages
 import helium314.keyboard.latin.whisper.ModelDownloadManager
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.preferences.ListPreference
@@ -73,8 +74,7 @@ fun WhisperSettingsScreen(onClickBack: () -> Unit) {
 @Composable
 private fun LanguageSelector() {
     val prefs = LocalContext.current.prefs()
-    val items = listOf("auto", "de", "en", "fr", "nl")
-    val labels = listOf("Auto", "DE", "EN", "FR", "NL")
+    val items = DictationLanguages.options
     var selected by remember {
         mutableStateOf(prefs.getString(Settings.PREF_WHISPER_LANGUAGE, Defaults.PREF_WHISPER_LANGUAGE)!!)
     }
@@ -92,16 +92,16 @@ private fun LanguageSelector() {
         )
         Spacer(Modifier.height(8.dp))
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            items.forEachIndexed { index, value ->
+            items.forEachIndexed { index, option ->
                 SegmentedButton(
-                    selected = selected == value,
+                    selected = selected == option.value,
                     onClick = {
-                        selected = value
-                        prefs.edit { putString(Settings.PREF_WHISPER_LANGUAGE, value) }
+                        selected = option.value
+                        prefs.edit { putString(Settings.PREF_WHISPER_LANGUAGE, option.value) }
                     },
                     shape = SegmentedButtonDefaults.itemShape(index, items.size)
                 ) {
-                    Text(labels[index], style = MaterialTheme.typography.labelLarge)
+                    Text(option.shortLabel, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -110,13 +110,7 @@ private fun LanguageSelector() {
 
 fun createWhisperSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_WHISPER_LANGUAGE, R.string.whisper_language_title) {
-        val items = listOf(
-            "Auto-detect" to "auto",
-            "Deutsch" to "de",
-            "English" to "en",
-            "Français" to "fr",
-            "Nederlands" to "nl",
-        )
+        val items = DictationLanguages.options.map { it.label to it.value }
         ListPreference(it, items, Defaults.PREF_WHISPER_LANGUAGE)
     },
 )
@@ -160,7 +154,7 @@ private fun NemotronModelCard() {
                 }
                 if (isInstalled) {
                     Text(
-                        text = stringResource(R.string.whisper_active),
+                        text = stringResource(R.string.whisper_installed),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )

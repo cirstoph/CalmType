@@ -1,0 +1,4 @@
+* Backup-Wiederherstellung gegen Pfade außerhalb des Zielordners abgesichert
+* Diagnose-Logs rotieren jetzt größenbegrenzt und threadsicher
+* CI-Actions aktualisiert sowie Release-Vorprüfungen und Signaturprüfung ergänzt
+* Sprachoptionen zentralisiert, Modellstatus geklärt und alte Marken/Screenshots bereinigt

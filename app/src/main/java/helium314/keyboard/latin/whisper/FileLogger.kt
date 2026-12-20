@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.whisper
 
 import android.content.Context
@@ -7,20 +8,22 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Simple file logger — writes to /sdcard/Android/data/<pkg>/files/whisper_debug.log
- * Readable via: adb shell cat /sdcard/Android/data/helium314.keyboard.debug/files/whisper_debug.log
- */
 object FileLogger {
+    private const val MAX_LOG_BYTES = 256 * 1024
     private var writer: FileWriter? = null
+    private var logFile: File? = null
     private val dateFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
     private var startTime = 0L
 
+    @Synchronized
     fun init(context: Context) {
         try {
-            val file = File(context.getExternalFilesDir(null), "whisper_debug.log")
-            // Truncate on each keyboard restart
-            writer = FileWriter(file, false)
+            close()
+            val directory = context.getExternalFilesDir(null) ?: context.filesDir
+            val file = File(directory, "whisper_debug.log")
+            logFile = file
+            rotateIfNeeded()
+            writer = FileWriter(file, true)
             startTime = System.currentTimeMillis()
             log("FileLogger", "=== Keyboard started ===")
         } catch (e: Exception) {
@@ -28,19 +31,42 @@ object FileLogger {
         }
     }
 
+    @Synchronized
     fun log(tag: String, msg: String) {
         try {
+            val file = logFile ?: return
+            rotateIfNeeded()
+            if (writer == null) writer = FileWriter(file, true)
             val elapsed = System.currentTimeMillis() - startTime
             val time = dateFormat.format(Date())
             val line = "$time [+${elapsed}ms] $tag: $msg\n"
-            synchronized(this) {
-                writer?.write(line)
-                writer?.flush()
-            }
-        } catch (_: Exception) {}
+            writer?.write(line)
+            writer?.flush()
+        } catch (_: Exception) {
+        }
     }
 
+    private fun rotateIfNeeded() {
+        val file = logFile ?: return
+        if (file.length() <= MAX_LOG_BYTES) return
+        try {
+            writer?.close()
+        } catch (_: Exception) {
+        }
+        writer = null
+        val previous = File(file.parentFile, "whisper_debug.previous.log")
+        if (previous.exists()) previous.delete()
+        if (!file.renameTo(previous)) file.delete()
+    }
+
+    @Synchronized
     fun close() {
-        try { writer?.close() } catch (_: Exception) {}
+        try {
+            writer?.close()
+        } catch (_: Exception) {
+        } finally {
+            writer = null
+            logFile = null
+        }
     }
 }

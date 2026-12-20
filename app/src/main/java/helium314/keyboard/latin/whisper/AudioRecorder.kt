@@ -12,15 +12,8 @@ private const val SAMPLE_RATE = 16000
 class AudioRecorder {
     private var audioRecord: AudioRecord? = null
     private var recordingThread: Thread? = null
-    @Volatile
-    private var isRecording = false
-    private var samples = ShortArray(SAMPLE_RATE * 30)
-    private var sampleCount = 0
+    @Volatile private var isRecording = false
 
-    /** Optional callback for streaming mode — receives raw PCM 16-bit chunks as ByteArray */
-    var onAudioChunk: ((ByteArray) -> Unit)? = null
-
-    /** Optional callback for local live dictation: float PCM chunks, nothing is accumulated. */
     var onSamples: ((FloatArray) -> Unit)? = null
 
     val isActive: Boolean get() = isRecording
@@ -28,11 +21,7 @@ class AudioRecorder {
     @SuppressLint("MissingPermission")
     fun start(): Boolean {
         if (isRecording) return true
-
-        // Force cleanup of any leftover recording resources
         forceCleanup()
-
-        synchronized(this) { sampleCount = 0 }
 
         val minBufferSize = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
@@ -79,32 +68,13 @@ class AudioRecorder {
 
         audioRecord = recorder
         isRecording = true
-
         recordingThread = Thread({
             val buffer = ShortArray(bufferSize / 2)
             Log.d(TAG, "Recording started")
-
             while (isRecording) {
                 val read = recorder.read(buffer, 0, buffer.size)
-                if (read > 0) {
-                    val chunkCallback = onAudioChunk
-                    val samplesCallback = onSamples
-                    if (samplesCallback != null) {
-                        samplesCallback(shortToFloat(buffer, read))
-                    } else if (chunkCallback != null) {
-                        // Streaming mode: convert shorts to little-endian bytes and send
-                        val byteBuffer = java.nio.ByteBuffer.allocate(read * 2)
-                            .order(java.nio.ByteOrder.LITTLE_ENDIAN)
-                        for (i in 0 until read) {
-                            byteBuffer.putShort(buffer[i])
-                        }
-                        chunkCallback(byteBuffer.array())
-                    } else {
-                        appendSamples(buffer, read) // local mode: accumulate
-                    }
-                }
+                if (read > 0) onSamples?.invoke(shortToFloat(buffer, read))
             }
-
             try {
                 recorder.stop()
             } catch (e: Exception) {
@@ -115,14 +85,13 @@ class AudioRecorder {
             } catch (e: Exception) {
                 Log.w(TAG, "Error releasing AudioRecord", e)
             }
-            Log.d(TAG, "Recording stopped, $sampleCount samples collected")
-        }, "WhisperAudioRecorder")
-
+            Log.d(TAG, "Recording stopped")
+        }, "CalmTypeAudioRecorder")
         recordingThread?.start()
         return true
     }
 
-    fun stop(): FloatArray {
+    fun stop() {
         isRecording = false
         recordingThread?.join(3000)
         if (recordingThread?.isAlive == true) {
@@ -131,21 +100,9 @@ class AudioRecorder {
         }
         recordingThread = null
         audioRecord = null
-
-        val data = synchronized(this) { samples.copyOf(sampleCount).also { sampleCount = 0 } }
-        return shortToFloat(data)
-    }
-
-    private fun appendSamples(buffer: ShortArray, count: Int) = synchronized(this) {
-        if (sampleCount + count > samples.size) {
-            samples = samples.copyOf(maxOf(samples.size * 2, sampleCount + count))
-        }
-        System.arraycopy(buffer, 0, samples, sampleCount, count)
-        sampleCount += count
     }
 
     private fun forceCleanup() {
-        // Force-stop any lingering AudioRecord that wasn't properly released
         try {
             audioRecord?.stop()
         } catch (e: Exception) {
@@ -157,8 +114,6 @@ class AudioRecorder {
             Log.w(TAG, "Error force-releasing AudioRecord", e)
         }
         audioRecord = null
-
-        // Interrupt lingering thread
         if (recordingThread?.isAlive == true) {
             Log.w(TAG, "Force-interrupting lingering recording thread")
             recordingThread?.interrupt()
@@ -167,9 +122,6 @@ class AudioRecorder {
         recordingThread = null
     }
 
-    private fun shortToFloat(data: ShortArray, count: Int = data.size): FloatArray {
-        return FloatArray(count) { i ->
-            (data[i] / 32767.0f).coerceIn(-1f, 1f)
-        }
-    }
+    private fun shortToFloat(data: ShortArray, count: Int = data.size): FloatArray =
+        FloatArray(count) { i -> (data[i] / 32767.0f).coerceIn(-1f, 1f) }
 }

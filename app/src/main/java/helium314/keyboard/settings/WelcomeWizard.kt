@@ -52,7 +52,7 @@ import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.UncachedInputMethodManagerUtils
 import helium314.keyboard.latin.utils.previewDark
 import helium314.keyboard.latin.whisper.ModelDownloadManager
-import helium314.keyboard.latin.whisper.SherpaModelManager
+import helium314.keyboard.latin.whisper.NemotronModelManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -66,7 +66,7 @@ fun WelcomeWizard(
     fun determineStep(): Int = when {
         !UncachedInputMethodManagerUtils.isThisImeEnabled(ctx, imm) -> 0
         !UncachedInputMethodManagerUtils.isThisImeCurrent(ctx, imm) -> 2
-        !SherpaModelManager(ctx).isInstalled() -> 3
+        !NemotronModelManager(ctx).isInstalled() -> 3
         else -> 4
     }
     var step by rememberSaveable { mutableIntStateOf(determineStep()) }

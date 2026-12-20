@@ -3,7 +3,7 @@ CalmType ist eine einfache Android-Tastatur mit schneller, privater Diktierfunkt
 Funktionen:
 <ul>
   <li>Fortlaufender Live-Text am Cursor während des Sprechens</li>
-  <li>On-Device-Erkennung mit Parakeet Ultra in 25 Sprachen, einschließlich Deutsch</li>
+  <li>Native On-Device-Erkennung mit Nemotron 3.5 Streaming in 40 Sprachvarianten, einschließlich Deutsch</li>
   <li>Grüne Bereitschaftsanzeige, rote Aufnahmeanzeige und orange Transkriptionsanzeige</li>
   <li>Mikrofontaste zum Antippen oder Gedrückthalten; Weitertippen zwischen Diktatphrasen</li>
   <li>Gesprochene Satzzeichen, Füllwortfilter und optionale Wortersetzungen</li>

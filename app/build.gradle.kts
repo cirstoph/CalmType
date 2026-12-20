@@ -22,8 +22,8 @@ android {
         applicationId = "app.calmtype.keyboard"
         minSdk = 21
         targetSdk = 35
-        versionCode = 10001
-        versionName = "1.0.1"
+        versionCode = 10002
+        versionName = "1.0.2"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
@@ -136,7 +136,6 @@ android {
 }
 
 dependencies {
-    // sherpa-onnx 2.0.4 — moteur Parakeet Ultra (Parakeet TDT v3 post-entraîné), multilingue
     implementation(files("libs/sherpa-onnx-2.0.4.aar"))
 
     // androidx

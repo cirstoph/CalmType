@@ -8,7 +8,6 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import helium314.keyboard.latin.R
-import com.k2fsa.sherpa.onnx.Vad
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,7 +15,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 private const val TAG = "CalmTypeDictation"
 private const val MAX_RECORDING_MS = 3 * 60 * 1000L
@@ -25,10 +23,9 @@ class WhisperManager(private val context: Context) {
     private var sessionCount = 0
     private var generation = 0L
     private var sessionActive = false
-    private val sherpaClient: SherpaClient? get() = ParakeetHolder.peek()
-    private var vad: Vad? = null
+    private val nemotronClient: NemotronClient? get() = NemotronHolder.peek()
     private var streaming: StreamingTranscriber? = null
-    private val sherpaModelManager = SherpaModelManager(context)
+    private val nemotronModelManager = NemotronModelManager(context)
     private val recorder = AudioRecorder()
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var isTranscribing = false
@@ -57,7 +54,7 @@ class WhisperManager(private val context: Context) {
 
     init {
         FileLogger.init(context)
-        scope.launch(Dispatchers.IO) { sherpaModelManager.deleteObsoleteModels() }
+        scope.launch(Dispatchers.IO) { nemotronModelManager.deleteObsoleteModels() }
     }
 
     fun toggleRecording() {
@@ -107,12 +104,12 @@ class WhisperManager(private val context: Context) {
     }
 
     fun preloadModel() {
-        val loaded = sherpaClient != null
+        val loaded = nemotronClient != null
         onModelReadyChanged?.invoke(loaded)
-        if (loaded || !sherpaModelManager.isInstalled()) return
+        if (loaded || !nemotronModelManager.isInstalled()) return
         scope.launch(Dispatchers.IO) {
             val ready = try {
-                loadSherpaInternal() && sherpaClient != null
+                loadNemotronInternal() && nemotronClient != null
             } catch (e: Exception) {
                 Log.w(TAG, "Model preload failed", e)
                 false
@@ -138,8 +135,8 @@ class WhisperManager(private val context: Context) {
 
     private fun startLocalRecording() {
         val session = generation
-        if (sherpaClient == null) {
-            if (!sherpaModelManager.isInstalled()) {
+        if (nemotronClient == null) {
+            if (!nemotronModelManager.isInstalled()) {
                 sessionActive = false
                 val message = if (dictationPrefs.modelRedownloadNeeded) {
                     R.string.dictation_model_redownload_toast
@@ -152,7 +149,7 @@ class WhisperManager(private val context: Context) {
                 return
             }
             onStateChanged?.invoke(RecordingState.TRANSCRIBING)
-            if (!loadSherpaSync()) {
+            if (!loadNemotronSync()) {
                 sessionActive = false
                 onStateChanged?.invoke(RecordingState.IDLE)
                 Toast.makeText(context, R.string.dictation_model_load_failed, Toast.LENGTH_LONG).show()
@@ -160,19 +157,17 @@ class WhisperManager(private val context: Context) {
             }
         }
 
-        onModelReadyChanged?.invoke(sherpaClient != null)
-        val client = sherpaClient ?: run {
+        onModelReadyChanged?.invoke(nemotronClient != null)
+        val client = nemotronClient ?: run {
             sessionActive = false
             onStateChanged?.invoke(RecordingState.IDLE)
             return
         }
-        if (vad == null) vad = SherpaClient.createVad(context.assets)
         val sessionLanguage = language
         val sessionPostProcessOptions = postProcessOptions
         lateinit var transcriber: StreamingTranscriber
         transcriber = StreamingTranscriber(
             client,
-            vad,
             liveText,
             sessionLanguage,
             postProcess = { raw -> TranscriptPostProcessor.process(raw, sessionLanguage, sessionPostProcessOptions) },
@@ -258,13 +253,12 @@ class WhisperManager(private val context: Context) {
     }
 
     @Synchronized
-    private fun loadSherpaSync(): Boolean = loadSherpaInternal()
+    private fun loadNemotronSync(): Boolean = loadNemotronInternal()
 
     @Synchronized
-    private fun loadSherpaInternal(): Boolean {
-        if (sherpaClient != null) return true
-        if (ParakeetHolder.get(context) == null) return false
-        if (vad == null) vad = SherpaClient.createVad(context.assets)
+    private fun loadNemotronInternal(): Boolean {
+        if (nemotronClient != null) return true
+        if (NemotronHolder.get(context) == null) return false
         return true
     }
 
@@ -278,9 +272,5 @@ class WhisperManager(private val context: Context) {
         streaming?.discard()
         streaming = null
         scope.cancel()
-        runBlocking(Dispatchers.IO) {
-            vad?.release()
-            vad = null
-        }
     }
 }

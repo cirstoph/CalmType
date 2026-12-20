@@ -29,12 +29,12 @@ object ModelDownloadManager {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    fun sizeMB(context: Context): Long = SherpaModelManager(context).totalDownloadSizeBytes() / 1_000_000
+    fun sizeMB(context: Context): Long = NemotronModelManager(context).totalDownloadSizeBytes() / 1_000_000
 
     fun refresh(context: Context) {
         val app = context.applicationContext
         if (state !is State.Downloading) {
-            state = if (SherpaModelManager(app).isInstalled()) State.Installed else State.Missing
+            state = if (NemotronModelManager(app).isInstalled()) State.Installed else State.Missing
         }
         redownloadNeeded = DictationPrefs(app).modelRedownloadNeeded
     }
@@ -44,7 +44,7 @@ object ModelDownloadManager {
         val app = context.applicationContext
         state = State.Downloading(0f)
         scope.launch {
-            val ok = SherpaModelManager(app).downloadModel { progress -> state = State.Downloading(progress) }
+            val ok = NemotronModelManager(app).downloadModel { progress -> state = State.Downloading(progress) }
             state = if (ok) State.Installed else State.Failed
             if (ok) {
                 app.prefs().edit { putBoolean(Settings.PREF_MODEL_REDOWNLOAD, false) }
@@ -55,8 +55,8 @@ object ModelDownloadManager {
 
     fun delete(context: Context) {
         val app = context.applicationContext
-        SherpaModelManager(app).deleteModel()
-        ParakeetHolder.release()
+        NemotronHolder.release()
+        NemotronModelManager(app).deleteModel()
         state = State.Missing
     }
 }

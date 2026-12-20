@@ -4,22 +4,22 @@ package helium314.keyboard.latin.whisper
 import android.content.Context
 import android.util.Log
 
-private const val TAG = "ParakeetHolder"
+private const val TAG = "NemotronHolder"
 
-object ParakeetHolder {
-    @Volatile private var client: SherpaClient? = null
+object NemotronHolder {
+    @Volatile private var client: NemotronClient? = null
 
-    fun peek(): SherpaClient? = client
+    fun peek(): NemotronClient? = client
 
     @Synchronized
-    fun get(context: Context): SherpaClient? {
+    fun get(context: Context): NemotronClient? {
         client?.let { return it }
-        val manager = SherpaModelManager(context.applicationContext)
+        val manager = NemotronModelManager(context.applicationContext)
         if (!manager.isInstalled()) return null
         return try {
-            SherpaClient(manager.getModelDir()).also { client = it }
+            NemotronClient(manager.getModelDir()).also { client = it }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to load Parakeet", e)
+            Log.e(TAG, "Failed to load Nemotron", e)
             null
         }
     }

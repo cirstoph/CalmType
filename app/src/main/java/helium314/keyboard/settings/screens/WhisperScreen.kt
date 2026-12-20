@@ -59,7 +59,7 @@ fun WhisperSettingsScreen(onClickBack: () -> Unit) {
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
         ) {
-            ParakeetModelCard()
+            NemotronModelCard()
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             LanguageSelector()
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -122,7 +122,7 @@ fun createWhisperSettings(context: Context) = listOf(
 )
 
 @Composable
-private fun ParakeetModelCard() {
+private fun NemotronModelCard() {
     val context = LocalContext.current
     LaunchedEffect(Unit) { ModelDownloadManager.refresh(context) }
     val isInstalled = ModelDownloadManager.state is ModelDownloadManager.State.Installed
@@ -146,7 +146,7 @@ private fun ParakeetModelCard() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = "Parakeet Ultra", style = MaterialTheme.typography.titleMedium)
+                    Text(text = "Nemotron 3.5 Streaming", style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = stringResource(R.string.dictation_model_description),
                         style = MaterialTheme.typography.bodySmall,

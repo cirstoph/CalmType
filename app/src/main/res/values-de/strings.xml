@@ -459,8 +459,8 @@
     <string name="dictation_microphone_permission">Für das Diktieren wird die Mikrofonberechtigung benötigt</string>
     <string name="dictation_microphone_unavailable">Mikrofon nicht verfügbar</string>
     <string name="dictation_model_load_failed">Das Diktatmodell konnte nicht geladen werden. Lade es erneut herunter.</string>
-    <string name="dictation_language_summary">Parakeet unterstützt 25 Sprachen. Automatische Erkennung wird empfohlen; die ausgewählte Sprache steuert auch Bereinigung und gesprochene Satzzeichen.</string>
-    <string name="dictation_model_description">Auf dem Gerät · 25 Sprachen · Deutsch unterstützt · keine Audioübertragung</string>
+    <string name="dictation_language_summary">Nemotron unterstützt 40 Sprachen und regionale Varianten. Für Live-Diktate ist eine feste Sprache empfohlen; die Auswahl steuert auch Bereinigung und gesprochene Satzzeichen.</string>
+    <string name="dictation_model_description">Auf dem Gerät · 40 Sprachvarianten · Deutsch unterstützt · keine Audioübertragung</string>
     <string name="dictation_mic_ready">Diktat bereit</string>
     <string name="dictation_mic_recording">Zuhören und transkribieren</string>
     <string name="dictation_mic_processing">Transkribieren</string>
@@ -477,11 +477,11 @@
     <string name="dictation_model_missing_toast">Noch kein Diktatmodell vorhanden. Lade es in den Einstellungen herunter.</string>
     <string name="dictation_model_redownload_toast">Diktatmodell-Update erforderlich. Die Einstellungen werden geöffnet.</string>
     <string name="dictation_model_card_missing_title">Diktatmodell nicht heruntergeladen</string>
-    <string name="dictation_model_card_missing_summary">Offline-Diktat läuft mit Parakeet Ultra auf deinem Gerät: %1$d MB, einmaliger Download, WLAN empfohlen.</string>
+    <string name="dictation_model_card_missing_summary">Offline-Diktat läuft mit Nemotron 3.5 Streaming auf deinem Gerät: %1$d MB, einmaliger Download, WLAN empfohlen.</string>
     <string name="dictation_model_card_redownload_title">Diktatmodell-Update erforderlich</string>
     <string name="dictation_model_card_redownload_summary">Das vorherige Modell ist nicht kompatibel. Lade das aktuelle Modell (%1$d MB, einmalig) herunter.</string>
     <string name="dictation_model_download_size">Herunterladen (%1$d MB)</string>
     <string name="dictation_model_later">Später</string>
     <string name="setup_step_model_title">Diktatmodell herunterladen</string>
-    <string name="setup_step_model_instruction">Offline-Diktat läuft mit Parakeet Ultra auf deinem Gerät (%1$d MB, einmaliger Download, WLAN empfohlen). Gesprochenes verlässt dein Telefon nicht.</string>
+    <string name="setup_step_model_instruction">Offline-Diktat läuft mit Nemotron 3.5 Streaming auf deinem Gerät (%1$d MB, einmaliger Download, WLAN empfohlen). Gesprochenes verlässt dein Telefon nicht.</string>
 </resources>

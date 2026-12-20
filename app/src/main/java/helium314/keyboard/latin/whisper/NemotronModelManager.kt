@@ -13,40 +13,46 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val TAG = "SherpaModelManager"
-private const val HF_BASE =
-    "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/main"
+private const val TAG = "NemotronModelManager"
+private val HF_BASE =
+    "https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/resolve/${NemotronModel.REVISION}"
 private const val MAX_REDIRECTS = 5
 private const val MAX_DOWNLOAD_ATTEMPTS = 3
 
-private data class ParakeetFile(val name: String, val expectedSize: Long) {
+private data class NemotronFile(val name: String, val expectedSize: Long) {
     val url: String get() = "$HF_BASE/$name"
 }
 
-private val PARAKEET_FILES = SherpaClient.MODEL_FILE_SIZES.map { (name, size) -> ParakeetFile(name, size) }
-private val TOTAL_BYTES = PARAKEET_FILES.sumOf { it.expectedSize }
+private val NEMOTRON_FILES = NemotronClient.MODEL_FILE_SIZES.map { (name, size) ->
+    NemotronFile(name, size)
+}
+private val TOTAL_BYTES = NEMOTRON_FILES.sumOf { it.expectedSize }
 
-class SherpaModelManager(private val context: Context) {
+class NemotronModelManager(private val context: Context) {
+    private fun modelRoot(): File = context.getExternalFilesDir(null) ?: context.filesDir
+
     fun getModelDir(): File {
-        val dir = File(context.getExternalFilesDir(null), SherpaClient.MODEL_DIR_NAME)
+        val dir = File(modelRoot(), NemotronClient.MODEL_DIR_NAME)
         if (!dir.exists()) dir.mkdirs()
         return dir
     }
 
-    fun isInstalled(): Boolean = SherpaClient.isModelInstalled(context.getExternalFilesDir(null)!!)
+    fun isInstalled(): Boolean = NemotronClient.isModelInstalled(modelRoot())
 
     fun totalDownloadSizeBytes(): Long = TOTAL_BYTES
 
     fun deleteModel(): Boolean = getModelDir().deleteRecursively()
 
     fun deleteObsoleteModels() {
-        val root = context.getExternalFilesDir(null) ?: return
-        for (name in SherpaClient.LEGACY_MODEL_DIR_NAMES) {
-            val dir = File(root, name)
-            if (dir.exists() && dir.deleteRecursively()) {
-                Log.i(TAG, "Removed obsolete model folder $name")
-                context.prefs().edit { putBoolean(Settings.PREF_MODEL_REDOWNLOAD, true) }
-            }
+        var foundLegacy = false
+        for (name in NemotronClient.LEGACY_MODEL_DIR_NAMES) {
+            val dir = File(modelRoot(), name)
+            if (!dir.exists()) continue
+            foundLegacy = true
+            if (dir.deleteRecursively()) Log.i(TAG, "Removed obsolete model folder $name")
+        }
+        if (foundLegacy && !isInstalled()) {
+            context.prefs().edit { putBoolean(Settings.PREF_MODEL_REDOWNLOAD, true) }
         }
     }
 
@@ -55,7 +61,7 @@ class SherpaModelManager(private val context: Context) {
             val dir = getModelDir()
             var cumulative = 0L
             onProgress(0f)
-            for (file in PARAKEET_FILES) {
+            for (file in NEMOTRON_FILES) {
                 val target = File(dir, file.name)
                 if (target.isFile && target.length() == file.expectedSize) {
                     cumulative += target.length()
@@ -77,11 +83,11 @@ class SherpaModelManager(private val context: Context) {
                 cumulative += target.length()
             }
             onProgress(1f)
-            Log.d(TAG, "Parakeet installed in ${dir.absolutePath}")
+            Log.d(TAG, "Nemotron installed in ${dir.absolutePath}")
             true
         }
 
-    private fun downloadFile(file: ParakeetFile, target: File, onBytes: (Long) -> Unit): Boolean {
+    private fun downloadFile(file: NemotronFile, target: File, onBytes: (Long) -> Unit): Boolean {
         repeat(MAX_DOWNLOAD_ATTEMPTS) { attempt ->
             val offset = if (target.isFile) target.length() else 0L
             if (offset == file.expectedSize) return true

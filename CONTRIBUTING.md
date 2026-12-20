@@ -1,40 +1,42 @@
 # Contributing to CalmType
 
-CalmType is a focused HeliBoard fork with local, continuous dictation. Keyboard behavior comes from HeliBoard; dictation-specific changes belong in the dictation package.
+CalmType is a focused HeliBoard fork with local, continuous dictation. Keyboard behavior comes from HeliBoard; dictation-specific changes belong in `app/src/main/java/helium314/keyboard/latin/whisper/`.
 
 ## Build and test
 
-Use JDK 21 and Android SDK 35:
+Use JDK 21, Android SDK 35, and NDK `28.0.13004108`:
 
 ```bash
 ./gradlew testRunTestsUnitTest assembleDebug --stacktrace
 ./gradlew :app:testRunTestsUnitTest --tests "helium314.keyboard.latin.whisper.*"
 ```
 
-CI runs both tasks and uploads the debug APK. Device testing is still required for microphone, cursor, and IME lifecycle behavior.
+CI runs the full command and uploads the debug APK. Test microphone, cursor, download, and IME lifecycle behavior on a physical device before calling them verified.
 
 ## Dictation code
 
 ```
 app/src/main/java/helium314/keyboard/latin/whisper/
-├── WhisperManager.kt          # local sessions, model state, callbacks
-├── StreamingTranscriber.kt    # VAD segments and continuous partial decoding
-├── DictationTextAccumulator.kt # committed deltas versus provisional tails
-├── AudioRecorder.kt           # 16 kHz mono capture
-├── SherpaClient.kt            # Parakeet Ultra via sherpa-onnx
-├── SherpaModelManager.kt      # model download and validation
-├── TranscriptPostProcessor.kt # cleanup, punctuation, spacing, capitalization
-├── MicPressTracker.kt         # tap/hold semantics
-└── DictationPrefs.kt          # dictation preferences
+├── WhisperManager.kt           # sessions, model state, callbacks
+├── NemotronClient.kt           # OnlineRecognizer and stream configuration
+├── StreamingTranscriber.kt     # native partials, endpoints, stream shutdown
+├── StreamingTranscriptState.kt # pure partial/segment text state
+├── DictationTextAccumulator.kt # emitted deltas versus provisional tails
+├── NemotronModel.kt            # pinned revision, file sizes, migration
+├── NemotronModelManager.kt     # resumable download and validation
+├── AudioRecorder.kt            # 16 kHz mono capture without audio accumulation
+├── TranscriptPostProcessor.kt  # cleanup, punctuation, spacing, capitalization
+├── MicPressTracker.kt          # tap/hold semantics
+└── DictationPrefs.kt           # dictation preferences
 ```
 
-`LatinIME.java` commits segment deltas and provisional text. `SuggestionStripView.kt` renders the green/red/amber/neutral mic indicator. `RichInputConnection.java` exposes the current composing text so user edits are not overwritten.
+`LatinIME.java` inserts segment deltas and provisional text. `DictationEditGuard.kt` protects manual edits. `SuggestionStripView.kt` renders the mic indicator.
 
-## Rules
+## Repository rules
 
-- One topic per pull request.
-- Add or update unit tests for pure dictation logic.
+- Keep one topic per pull request and add tests for pure dictation logic.
 - Never log dictated text, API keys, or secrets.
-- Keep the local-only feature set: no cloud engines, AI actions, voice orders, background keep-alive service, or in-app updater.
-- Preserve GPL and upstream attribution.
-- Test on a physical device before calling microphone or cursor behavior verified.
+- Keep the local-only feature set: no cloud engines, AI actions, voice orders, background keep-alive, or in-app updater.
+- Preserve GPL, upstream attribution, and third-party model licenses.
+- Update README, this guide, and NOTICE when architecture or models change; delete obsolete files and avoid committing build outputs or scratch documents.
+- `scripts/release.sh` is the release entry point; CI is defined in `.github/workflows/build.yml`.

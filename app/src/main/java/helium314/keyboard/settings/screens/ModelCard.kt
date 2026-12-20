@@ -68,7 +68,7 @@ fun ModelDownloadControls(showDelete: Boolean) {
 
 /**
  * Banner at the top of the settings when offline dictation has no model: either never downloaded,
- * or removed by an update that switched models (then it says so, see SherpaModelManager).
+ * or removed by an update that switched models (then it says so, see NemotronModelManager).
  */
 @Composable
 fun ModelCard() {

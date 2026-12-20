@@ -134,6 +134,13 @@ class DictationTextAccumulatorTest {
         assertEquals("", accumulator.partial("Goodbye"))
     }
 
+    @Test fun changedContextUsesOnlyTheNewSegmentDelta() {
+        val accumulator = DictationTextAccumulator()
+        accumulator.segment("Hello world")
+        assertEquals(" Goodbye", accumulator.segment("Goodbye", " Goodbye"))
+        assertEquals("", accumulator.partial("Goodbye"))
+    }
+
     @Test fun processedSegmentsKeepAStablePrefix() {
         val accumulator = DictationTextAccumulator()
         val options = PostProcessOptions()

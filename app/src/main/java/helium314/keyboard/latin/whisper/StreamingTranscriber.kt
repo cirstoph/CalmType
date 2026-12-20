@@ -17,7 +17,7 @@ class StreamingTranscriber(
     private val livePartials: Boolean,
     private val language: String,
     private val postProcess: (String) -> String,
-    private val onSegment: (String) -> Unit,
+    private val onSegment: (String, String) -> Unit,
     private val onPartial: (String) -> Unit,
 ) {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "CalmTypeDecode") }
@@ -85,13 +85,15 @@ class StreamingTranscriber(
             ""
         }
         if (text.isBlank() || discarded) return
-        val fullText = synchronized(committed) {
-            val joined = TranscriptPostProcessor.joinSegments(committed.toString(), text, language)
+        val (fullText, delta) = synchronized(committed) {
+            val previous = committed.toString()
+            val joined = TranscriptPostProcessor.joinSegments(previous, text, language)
+            val newDelta = if (joined.startsWith(previous)) joined.substring(previous.length) else text
             committed.setLength(0)
             committed.append(joined)
-            committed.toString()
+            joined to newDelta
         }
-        onSegment(fullText)
+        onSegment(fullText, delta)
     }
 
     fun finish(onComplete: () -> Unit) {

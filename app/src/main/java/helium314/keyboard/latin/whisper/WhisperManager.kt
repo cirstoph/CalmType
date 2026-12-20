@@ -176,9 +176,9 @@ class WhisperManager(private val context: Context) {
             liveText,
             sessionLanguage,
             postProcess = { raw -> TranscriptPostProcessor.process(raw, sessionLanguage, sessionPostProcessOptions) },
-            onSegment = { fullText ->
+            onSegment = { fullText, delta ->
                 scope.launch {
-                    if (session == generation && sessionActive) emitSegment(fullText)
+                    if (session == generation && sessionActive) emitSegment(fullText, delta)
                 }
             },
             onPartial = { fullText ->
@@ -216,8 +216,8 @@ class WhisperManager(private val context: Context) {
         }
     }
 
-    private fun emitSegment(fullText: String) {
-        val delta = textAccumulator.segment(fullText)
+    private fun emitSegment(fullText: String, newSegmentDelta: String) {
+        val delta = textAccumulator.segment(fullText, newSegmentDelta)
         FileLogger.log(TAG, "emitSegment: ${fullText.length} -> ${delta.length} new chars")
         onTranscriptionResult?.invoke(delta)
     }

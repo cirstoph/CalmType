@@ -85,8 +85,8 @@ class TranscriptPostProcessorTest {
     }
 
     @Test fun userReplacementsComeFirst() {
-        val options = PostProcessOptions(replacements = listOf("digitisse" to "Digitis"))
-        assertEquals("Bienvenue chez Digitis.", fr("bienvenue chez digitisse point", options))
+        val options = PostProcessOptions(replacements = listOf("calmtype" to "CalmType"))
+        assertEquals("Bienvenue chez CalmType.", fr("bienvenue chez calmtype point", options))
     }
 
     @Test fun typographyPerLanguage() {
@@ -113,30 +113,30 @@ class TranscriptPostProcessorTest {
 class DictationTextAccumulatorTest {
     @Test fun continuousSegmentsEmitOnlyNewText() {
         val accumulator = DictationTextAccumulator()
-        assertEquals("Hello", accumulator.segment("Hello"))
-        assertEquals(" world", accumulator.segment("Hello world"))
+        assertEquals("Hello", accumulator.segment("Hello", ""))
+        assertEquals(" world", accumulator.segment("Hello world", ""))
         assertEquals(" again", accumulator.partial("Hello world again"))
-        assertEquals(" again", accumulator.segment("Hello world again"))
+        assertEquals(" again", accumulator.segment("Hello world again", ""))
     }
 
     @Test fun partialDoesNotChangeCommittedText() {
         val accumulator = DictationTextAccumulator()
-        accumulator.segment("Hallo")
+        accumulator.segment("Hallo", "")
         assertEquals(" Welt", accumulator.partial("Hallo Welt"))
         assertEquals(" Welt!", accumulator.partial("Hallo Welt!"))
-        assertEquals(" Welt!", accumulator.segment("Hallo Welt!"))
+        assertEquals(" Welt!", accumulator.segment("Hallo Welt!", ""))
     }
 
     @Test fun changedContextDoesNotDuplicateEmittedText() {
         val accumulator = DictationTextAccumulator()
-        accumulator.segment("Hello world")
-        assertEquals("", accumulator.segment("Goodbye"))
+        accumulator.segment("Hello world", "")
+        assertEquals("", accumulator.segment("Goodbye", ""))
         assertEquals("", accumulator.partial("Goodbye"))
     }
 
     @Test fun changedContextUsesOnlyTheNewSegmentDelta() {
         val accumulator = DictationTextAccumulator()
-        accumulator.segment("Hello world")
+        accumulator.segment("Hello world", "")
         assertEquals(" Goodbye", accumulator.segment("Goodbye", " Goodbye"))
         assertEquals("", accumulator.partial("Goodbye"))
     }
@@ -147,17 +147,17 @@ class DictationTextAccumulatorTest {
         val first = TranscriptPostProcessor.process("Dies ist ein Beispiel", "de", options)
         val second = TranscriptPostProcessor.process("Text 1, 2, 3", "de", options)
         val fullText = TranscriptPostProcessor.joinSegments(first, second, "de")
-        assertEquals(first, accumulator.segment(first))
-        assertEquals(" $second", accumulator.segment(fullText))
+        assertEquals(first, accumulator.segment(first, ""))
+        assertEquals(" $second", accumulator.segment(fullText, ""))
         assertEquals("", accumulator.partial(fullText))
     }
 
     @Test fun resetStartsANewDictation() {
         val accumulator = DictationTextAccumulator()
-        accumulator.segment("Hello world")
+        accumulator.segment("Hello world", "")
         accumulator.reset()
         assertEquals("Hallo", accumulator.partial("Hallo"))
-        assertEquals("Hallo", accumulator.segment("Hallo"))
+        assertEquals("Hallo", accumulator.segment("Hallo", ""))
     }
 }
 

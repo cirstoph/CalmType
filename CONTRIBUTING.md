@@ -7,7 +7,7 @@ CalmType is a focused HeliBoard fork with local, continuous dictation. Keyboard 
 Use JDK 21, Android SDK 35, and NDK `28.0.13004108`:
 
 ```bash
-./gradlew testRunTestsUnitTest assembleDebug --stacktrace
+./gradlew testRunTestsUnitTest lintDebug assembleDebug assembleRelease --stacktrace
 ./gradlew :app:testRunTestsUnitTest --tests "helium314.keyboard.latin.dictation.*"
 ```
 
@@ -24,6 +24,9 @@ app/src/main/java/helium314/keyboard/latin/dictation/
 ├── StreamingTranscriptState.kt   # pure partial/segment text state
 ├── DictationTextAccumulator.kt   # emitted deltas versus provisional tails
 ├── DictationSessionState.kt      # ordered session transitions
+├── DictationEngineUse.kt         # excludes model deletion during engine use
+├── DictationLogExporter.kt       # tag-limited manual warning/error export
+├── DictationLogTags.kt           # central CalmType logcat tags
 ├── RecordingState.kt             # idle, loading, recording, finalizing
 ├── DictationLanguage.kt          # shared language options for both settings UIs
 ├── DictationPrefs.kt             # centralized preference reads and writes
@@ -35,7 +38,7 @@ app/src/main/java/helium314/keyboard/latin/dictation/
 └── nemotron/
     ├── NemotronEngine.kt         # sherpa-onnx OnlineRecognizer adapter
     ├── NemotronModelProvider.kt  # provider implementation used by LatinIME
-    ├── NemotronModel.kt          # pinned revision, display name, file sizes
+    ├── NemotronModel.kt          # pinned revision, file sizes, and SHA-256 hashes
     ├── NemotronModelManager.kt   # resumable download and validation
     ├── NemotronEngineHolder.kt   # process-local engine cache
     └── NemotronDownloadManager.kt # Compose download state
@@ -51,5 +54,6 @@ app/src/main/java/helium314/keyboard/latin/dictation/
 - Preserve GPL, upstream attribution, and third-party model licenses.
 - Update README, this guide, and NOTICE when architecture or models change; delete obsolete files and avoid committing build outputs or scratch documents.
 - `./scripts/release.sh` is the release entry point and requires a clean tree, non-empty signing properties, authenticated `gh`, and `apksigner`; CI is defined in `.github/workflows/build.yml`.
-- Keep legacy preference and log literals only inside the idempotent migration and its tests. New code uses `dictation` and `spoken punctuation` terminology.
+- Keep legacy preference literals inside the idempotent migration and its tests; legacy log names may also appear in backup exclusions. New code uses `dictation` and `spoken punctuation` terminology.
+- When the model directory changes, update both backup-rule files as well as the model specification and migration.
 - Record architectural and product rationale in [DECISIONS.md](DECISIONS.md); keep README focused on user instructions.

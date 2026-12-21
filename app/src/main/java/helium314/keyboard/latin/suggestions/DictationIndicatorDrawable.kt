@@ -42,6 +42,7 @@ internal class DictationIndicatorDrawable(
         strokePaint.colorFilter = colorFilter
     }
 
+    @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }

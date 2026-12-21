@@ -16,8 +16,11 @@ Excluded deliberately: cloud transcription, Gemini actions, send/cancel voice or
 - `latin/dictation/StreamingTranscriber.kt`: bounded single-thread decoding, partials, endpoint commits, and orderly shutdown.
 - `latin/dictation/StreamingTranscriptState.kt` and `DictationTextAccumulator.kt`: pure transcript and emitted-delta state.
 - `latin/dictation/DictationSessionState.kt` and `RecordingState.kt`: ordered session transitions and stale-callback protection.
+- `latin/dictation/DictationEngineUse.kt`: coordinates engine loading/sessions with model deletion; decoder completion follows actual worker termination.
+- `latin/dictation/DictationLogExporter.kt` and `DictationLogTags.kt`: manual export limited to CalmType warning/error tags, never the separate HeliBoard log.
 - `latin/dictation/DictationPrefs.kt`: centralized preference access; `DictationPreferenceMigration.kt` handles legacy keys and logs idempotently.
-- `latin/dictation/nemotron/NemotronModel.kt`: pinned model revision, display name, exact file sizes, and legacy-model migration.
+- `latin/dictation/nemotron/NemotronModel.kt`: pinned model revision, display name, exact file sizes, SHA-256 hashes, and legacy-model migration.
+- `res/xml/backup_rules.xml` and `res/xml/data_extraction_rules.xml`: exclude current/legacy models and old debug logs from cloud backup and device transfer while retaining settings.
 - `settings/preferences/RestorePath.kt`: canonical restore-path confinement with traversal tests.
 - `latin/LatinIME.java` and `DictationEditGuard.kt`: provider wiring, cursor insertion, and manual-edit protection.
 - `settings/screens/DictationScreen.kt`: dictation settings and model download.
@@ -29,7 +32,7 @@ The model is cached only while the CalmType process is alive. `INTERNET` remains
 Use JDK 21, Android SDK 35, and NDK `28.0.13004108`:
 
 ```bash
-./gradlew testRunTestsUnitTest assembleDebug --stacktrace
+./gradlew testRunTestsUnitTest lintDebug assembleDebug assembleRelease --stacktrace
 ./gradlew :app:testRunTestsUnitTest --tests "helium314.keyboard.latin.dictation.*"
 ```
 
@@ -41,7 +44,7 @@ CI (`.github/workflows/build.yml`) runs the full command and uploads `CalmType-d
 - Preserve GPL, upstream attribution, and model licenses.
 - Update README, CONTRIBUTING, and NOTICE when the model or architecture changes; remove obsolete code and status documents instead of leaving stale duplicates.
 - Keep generic dictation code model-neutral. Put engine-specific code in `dictation/nemotron/` and test the generic boundary with fake engines.
-- Keep legacy preference and log literals only in the idempotent migration and its tests.
+- Keep legacy preference literals only in the idempotent migration and its tests; legacy log names may also appear in backup exclusions. Update both backup-rule files when the model directory changes.
 - Stage exact task paths only and review the diff before committing.
 - The sandbox commit signer must authorize `cirstoph/CalmType`; do not bypass a signing rejection.
 - Record device verification in the PR with APK/commit, phone/Android version, observed behavior, and remaining issues. Never claim untested device behavior passed.

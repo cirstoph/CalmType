@@ -46,4 +46,25 @@ The dictation manager and transcriber referenced Nemotron directly, while the pa
 
 ### Consequences
 
-Legacy literals remain only in `DictationPreferenceMigration` and its tests. State, migration, transcript, and fake-engine decoder tests pass locally. Upgrade and restore behavior still needs a physical-device check with a pre-rename backup.
+Legacy preference literals remain only in `DictationPreferenceMigration` and its tests. State, migration, transcript, and fake-engine decoder tests pass locally. Upgrade and restore behavior still needs a physical-device check with a pre-rename backup.
+
+## 2026-12-21: Download integrity, privacy, deletion safety, and CI
+
+### Context
+
+The model downloader accepted partial files by size alone, cancellation used blocking sleeps, and deletion could race an active decoder. Log export included the separate HeliBoard log, haptics bypassed the keyboard settings, and CI did not run lint or the release build. Lint also exposed an old transitive Fragment 1.1.0 dependency and missing translations confined to the upstream TalkBack description file.
+
+### Decision
+
+- Pin the Nemotron revision and record exact sizes plus SHA-256 hashes for all four files. Hash sources are the pinned Hugging Face revision's LFS OIDs for ONNX files and a direct hash of `tokens.txt`. Download and resume validation use the full hash; ordinary startup checks only names and sizes so preload does not reread roughly 682 MB.
+- Require HTTPS, limit redirects and attempts, check available space, support resume, and use cooperative cancellation without `Thread.sleep`. Cancel and delete wait for the previous download job before touching the same files.
+- Coordinate engine loading, dictation sessions, finalization, and deletion through `DictationEngineUse`. Deletion is rejected while the engine is in use and new engine use is rejected while deletion is running. A rapid restart after cancellation waits for the previous decoder cleanup instead of inheriting its engine lease. Decoder completion follows actual worker termination rather than a three-second timeout, preventing engine release during a late native call.
+- Centralize CalmType log tags and haptics. Remove the duplicated dictation `DeviceUtils`; dictation vibration now respects the existing keyboard vibration and do-not-disturb settings. Manual log export contains only CalmType tags at warning level with `*:S`, followed by a privacy confirmation; it does not include the separate HeliBoard log.
+- Keep settings in Android cloud backup and device transfer, but exclude current and legacy model directories and legacy debug logs. Rules cover both external app storage and the internal fallback directory. Update both XML files whenever the model directory changes.
+- Run unit tests, `lintDebug`, `assembleDebug`, and `assembleRelease` in CI and the release script. Declare Fragment KTX 1.6.2 directly to replace the transitive 1.1.0 selected by upstream and satisfy Activity Result requirements without a broader AndroidX upgrade.
+- Suppress `MissingTranslation` only in `values/strings-talkback-descriptions.xml`, whose upstream strings intentionally fall back to English across many locales. Do not add a global lint baseline or suppress new CalmType string checks.
+- Keep the Parakeet legacy-directory migration through 1.0.4 because existing installations may still need cleanup. Remove that compatibility code only after device feedback confirms the Nemotron transition, not merely because the rename is complete.
+
+### Consequences
+
+The new pure JVM tests cover hash metadata, log-tag filtering, and engine-use/deletion exclusion. The final local `testRunTestsUnitTest lintDebug assembleDebug assembleRelease` run passed; lint reports 0 errors, with remaining warnings predominantly in unchanged upstream code. Download resume, backup restore, deletion during dictation, rapid restart, haptics, and microphone behavior still require physical-device verification. Version 1.0.4 / versionCode 10004 collects these maintenance changes; UI onboarding and icon redesign remain separate later changes.

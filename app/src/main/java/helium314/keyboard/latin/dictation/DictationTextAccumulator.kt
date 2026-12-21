@@ -12,8 +12,6 @@ class DictationTextAccumulator {
 
     fun partial(fullText: String): String = fullText.tailAfter(committed).orEmpty()
 
-    fun segment(fullText: String): String = segment(fullText, "")
-
     fun segment(fullText: String, newSegmentDelta: String): String {
         val delta = fullText.tailAfter(emitted) ?: newSegmentDelta
         committed = fullText

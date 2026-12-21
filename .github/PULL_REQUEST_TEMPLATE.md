@@ -7,7 +7,8 @@
 - [ ] No secret or API key in the diff
 - [ ] No cloud, AI-action, voice-order, keep-alive, or updater code reintroduced
 - [ ] README, CONTRIBUTING, and NOTICE updated when architecture or models change
-- [ ] Unit tests pass (`./gradlew testRunTestsUnitTest`)
+- [ ] Tests, lint, and debug/release builds pass (`./gradlew testRunTestsUnitTest lintDebug assembleDebug assembleRelease`)
+- [ ] Architectural decisions are recorded in `DECISIONS.md` when applicable
 - [ ] Microphone and cursor behavior tested on a physical device, or explicitly marked untested
 
 See [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md).

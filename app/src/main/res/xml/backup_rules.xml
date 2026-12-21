@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="external" path="sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11-ab43d895" />
+    <exclude domain="external" path="sherpa-parakeet-ultra" />
+    <exclude domain="external" path="sherpa-parakeet-v3" />
+    <exclude domain="file" path="sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11-ab43d895" />
+    <exclude domain="file" path="sherpa-parakeet-ultra" />
+    <exclude domain="file" path="sherpa-parakeet-v3" />
+    <exclude domain="external" path="whisper_debug.log" />
+    <exclude domain="external" path="whisper_debug.previous.log" />
+    <exclude domain="file" path="whisper_debug.log" />
+    <exclude domain="file" path="whisper_debug.previous.log" />
+</full-backup-content>

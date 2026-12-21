@@ -15,17 +15,17 @@ Provisional text appears at the cursor while speaking. You can type between phra
 
 ## Privacy
 
-Audio and transcription stay on the device. `INTERNET` is used only for the pinned Hugging Face model download. CalmType does not intentionally log dictated text. Manual backups and exported logs can contain personal data; review them before sharing.
+Audio and transcription stay on the device. `INTERNET` is used only for the pinned Hugging Face model download; downloaded files are SHA-256 verified. Android cloud backups and device transfers exclude model files and legacy debug logs, but include settings. CalmType does not intentionally log dictated text. Manual backups and exported logs can contain personal data; review them before sharing.
 
 ## Build and test
 
 Requirements: JDK 21, Android SDK 35, NDK `28.0.13004108`.
 
 ```bash
-./gradlew testRunTestsUnitTest assembleDebug --stacktrace
+./gradlew testRunTestsUnitTest lintDebug assembleDebug assembleRelease --stacktrace
 ```
 
-The APK is written to `app/build/outputs/apk/debug/`. CI runs the same command and uploads the `CalmType-debug` artifact.
+APKs are written to `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/`. CI runs the same command and uploads the `CalmType-debug` artifact.
 
 ## License and credits
 

@@ -39,7 +39,7 @@ if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
   exit 1
 fi
 
-./gradlew testRunTestsUnitTest assembleRelease
+./gradlew testRunTestsUnitTest lintDebug assembleRelease
 
 APK="app/build/outputs/apk/release/CalmType_${VERSION}-release.apk"
 [[ -f "$APK" ]] || { echo "APK not found at $APK" >&2; exit 1; }

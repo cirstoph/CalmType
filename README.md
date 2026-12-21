@@ -15,7 +15,7 @@ Provisional text appears at the cursor while speaking. You can type between phra
 
 ## Updates
 
-Android updates require the same `applicationId`, the same signing certificate, and a higher `versionCode`. Always use a release APK signed with the same upload key; CI debug keys change between runners. Switching between `.debug` and release or changing keys requires a one-time uninstall, so back up first. Opening a newer signed APK offers the update; automatic update checks are not included.
+Android updates require the same `applicationId`, the same signing certificate, and a higher `versionCode`. Always use a release APK signed with the same upload key; CI debug keys change between runners. Android cannot install unsigned APKs, so CI publishes release artifacts only when signing is configured. Switching between `.debug` and release or changing keys requires a one-time uninstall, so back up first. Opening a newer signed APK offers the update; automatic update checks are not included.
 
 ## Privacy
 
@@ -29,7 +29,7 @@ Requirements: JDK 21, Android SDK 35, NDK `28.0.13004108`.
 ./gradlew testRunTestsUnitTest lintDebug assembleDebug assembleRelease --stacktrace
 ```
 
-APKs are written to `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/`. CI runs the same command and uploads debug plus either `CalmType-release-signed` or `CalmType-release-unsigned`, depending on the signing secrets.
+APKs are written to `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/`. CI runs the same command and uploads `CalmType-debug`; it uploads `CalmType-release-signed` only when all signing secrets are configured. An unsigned local release APK is a build output only and cannot be installed.
 
 ## License and credits
 

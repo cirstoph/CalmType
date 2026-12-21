@@ -97,14 +97,6 @@ jobs:
           path: app/build/outputs/apk/release/*-release.apk
           if-no-files-found: ignore
 
-      - name: Upload unsigned release APK
-        if: ${{ always() && steps.signing.outputs.enabled == 'false' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: CalmType-release-unsigned
-          path: app/build/outputs/apk/release/*-release-unsigned.apk
-          if-no-files-found: ignore
-
       - name: Remove release keystore
         if: ${{ always() && steps.signing.outputs.enabled == 'true' }}
         run: rm -rf "$RUNNER_TEMP/calmtype-signing"

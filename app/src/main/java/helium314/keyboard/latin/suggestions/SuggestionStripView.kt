@@ -27,6 +27,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.toColorInt
 import androidx.core.view.isVisible
 import helium314.keyboard.compat.isDeviceLocked
@@ -544,13 +545,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         voiceKeys.forEach { key ->
             key.background = null
             colors.setBackground(key, ColorType.STRIP_BACKGROUND)
-            key.setImageDrawable(
-                DictationIndicatorDrawable(
-                    iconColor,
-                    statusColor,
-                    2.dpToPx(resources).toFloat(),
-                )
-            )
+            val micDrawable = ContextCompat.getDrawable(context, R.drawable.ic_mic_action_bar)
+                ?: return@forEach
+            key.setImageDrawable(DictationIndicatorDrawable(micDrawable, iconColor, statusColor))
             key.contentDescription = context.getString(label)
         }
     }

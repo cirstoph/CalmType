@@ -27,6 +27,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.core.graphics.toColorInt
 import androidx.core.view.isVisible
 import helium314.keyboard.compat.isDeviceLocked
 import helium314.keyboard.event.HapticEvent
@@ -525,24 +526,30 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     private fun updateDictationIndicator() {
         val voiceKeys = listOfNotNull(
-            toolbar.findViewWithTag<View>(ToolbarKey.VOICE),
-            pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE),
+            toolbar.findViewWithTag<ImageButton>(ToolbarKey.VOICE),
+            pinnedKeys.findViewWithTag<ImageButton>(ToolbarKey.VOICE),
         )
         val recording = dictationState == helium314.keyboard.latin.dictation.RecordingState.RECORDING
         val finalizing = dictationState == helium314.keyboard.latin.dictation.RecordingState.FINALIZING
         val loading = dictationState == helium314.keyboard.latin.dictation.RecordingState.LOADING
-        val (fill, stroke, label) = when {
-            recording -> Triple("#FFD32F2F", "#FFD32F2F", R.string.dictation_mic_recording)
-            finalizing -> Triple("#FFD32F2F", "#FFD32F2F", R.string.dictation_mic_processing)
-            loading -> Triple("#33FBC02D", "#FFFBC02D", R.string.dictation_mic_loading)
-            dictationModelReady -> Triple("#332E7D32", "#FF2E7D32", R.string.dictation_mic_ready)
-            else -> Triple("#33FBC02D", "#FFFBC02D", R.string.dictation_mic_not_ready)
+        val (statusColor, label) = when {
+            recording -> "#FFD32F2F".toColorInt() to R.string.dictation_mic_recording
+            finalizing -> "#FFD32F2F".toColorInt() to R.string.dictation_mic_processing
+            loading -> "#FFFBC02D".toColorInt() to R.string.dictation_mic_loading
+            dictationModelReady -> "#FF2E7D32".toColorInt() to R.string.dictation_mic_ready
+            else -> "#FFFBC02D".toColorInt() to R.string.dictation_mic_not_ready
         }
+        val colors = Settings.getValues().mColors
+        val iconColor = colors.get(ColorType.TOOL_BAR_KEY)
         voiceKeys.forEach { key ->
-            key.background = DictationIndicatorDrawable(
-                Color.parseColor(fill),
-                Color.parseColor(stroke),
-                2.dpToPx(resources).toFloat(),
+            key.background = null
+            colors.setBackground(key, ColorType.STRIP_BACKGROUND)
+            key.setImageDrawable(
+                DictationIndicatorDrawable(
+                    iconColor,
+                    statusColor,
+                    2.dpToPx(resources).toFloat(),
+                )
             )
             key.contentDescription = context.getString(label)
         }

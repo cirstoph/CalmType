@@ -38,7 +38,7 @@ fun MainSettingsScreen(
     onClickGestureTyping: () -> Unit,
     onClickDataGathering: () -> Unit,
     onClickAdvanced: () -> Unit,
-    onClickWhisper: () -> Unit,
+    onClickDictation: () -> Unit,
     onClickAppearance: () -> Unit,
     onClickLanguage: () -> Unit,
     onClickLayouts: () -> Unit,
@@ -106,9 +106,9 @@ fun MainSettingsScreen(
                     icon = R.drawable.ic_dictionary
                 ) { NextScreenIcon() }
                 Preference(
-                    name = stringResource(R.string.whisper_settings_title),
-                    onClick = onClickWhisper,
-                    icon = R.drawable.ic_settings_whisper
+                    name = stringResource(R.string.dictation_settings_title),
+                    onClick = onClickDictation,
+                    icon = R.drawable.ic_settings_dictation
                 ) { NextScreenIcon() }
                 Preference(
                     name = stringResource(R.string.settings_screen_advanced),

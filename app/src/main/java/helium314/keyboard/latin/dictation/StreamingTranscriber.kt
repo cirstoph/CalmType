@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin.dictation
+
+import android.util.Log
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+
+private const val TAG = "StreamingTranscriber"
+private const val PARTIAL_INTERVAL_MS = 250L
+private const val MAX_PENDING_AUDIO_BUFFERS = 32
+
+enum class StreamingError {
+    DECODE,
+    OVERLOAD,
+}
+
+class StreamingTranscriber(
+    private val client: DictationEngine,
+    private val livePartials: Boolean,
+    private val language: String,
+    postProcess: (String) -> String,
+    private val onSegment: (String, String) -> Unit,
+    private val onPartial: (String) -> Unit,
+    private val onError: (StreamingError) -> Unit,
+) {
+    private val executor = ThreadPoolExecutor(
+        1,
+        1,
+        0L,
+        TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(MAX_PENDING_AUDIO_BUFFERS),
+        { runnable -> Thread(runnable, "CalmTypeDecode") },
+        ThreadPoolExecutor.AbortPolicy(),
+    )
+    private val transcript = StreamingTranscriptState(language, postProcess)
+    private val completionSignal = CompletableDeferred<Unit>()
+    private var stream: DictationStream? = null
+    private var lastPartialAt = 0L
+    private var lastPartialText = ""
+    @Volatile private var finished = false
+    @Volatile private var discarded = false
+    @Volatile private var failed = false
+
+    val completion: Deferred<Unit> get() = completionSignal
+
+    @Synchronized
+    fun feed(samples: FloatArray) {
+        if (samples.isEmpty() || finished || discarded || failed) return
+        val accepted = submit {
+            if (discarded || failed) return@submit
+            try {
+                val current = stream ?: client.createStream(language).also { stream = it }
+                val update = client.acceptWaveform(current, samples)
+                if (discarded || failed) return@submit
+                if (update.isEndpoint) {
+                    try {
+                        commit(update.text)
+                    } finally {
+                        client.reset(current)
+                        lastPartialAt = 0L
+                        lastPartialText = ""
+                    }
+                } else if (livePartials && !finished) {
+                    emitPartial(update.text)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Stream decode failed", e)
+                if (!failed) {
+                    failed = true
+                    onError(StreamingError.DECODE)
+                }
+            }
+        }
+        if (!accepted && !finished && !discarded && !failed) {
+            failed = true
+            onError(StreamingError.OVERLOAD)
+        }
+    }
+
+    private fun emitPartial(rawText: String) {
+        val fullText = transcript.partial(rawText)
+        val now = System.currentTimeMillis()
+        if (fullText == lastPartialText || now - lastPartialAt < PARTIAL_INTERVAL_MS) return
+        lastPartialAt = now
+        lastPartialText = fullText
+        onPartial(fullText)
+    }
+
+    private fun commit(rawText: String) {
+        val segment = transcript.completeSegment(rawText) ?: return
+        onSegment(segment.fullText, segment.delta)
+    }
+
+    fun finish() {
+        val accepted = synchronized(this) {
+            if (finished) return
+            finished = true
+            submit { finishStream() }
+        }
+        executor.shutdown()
+        if (!accepted) runAfterTermination { finishStream() }
+    }
+
+    fun discard() {
+        val accepted = synchronized(this) {
+            if (discarded) return
+            discarded = true
+            finished = true
+            submit { discardStream() }
+        }
+        executor.shutdown()
+        if (!accepted) runAfterTermination { discardStream() }
+    }
+
+    private fun finishStream() {
+        try {
+            if (!discarded && !failed) {
+                val current = stream
+                if (current != null) {
+                    val rawText = client.finish(current)
+                    if (!discarded && !failed) commit(rawText)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to finish stream", e)
+            if (!failed) {
+                failed = true
+                onError(StreamingError.DECODE)
+            }
+        } finally {
+            closeStream()
+            completionSignal.complete(Unit)
+        }
+    }
+
+    private fun discardStream() {
+        closeStream()
+        completionSignal.complete(Unit)
+    }
+
+    private fun runAfterTermination(task: () -> Unit) {
+        Thread({
+            try {
+                executor.awaitTermination(3, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+            }
+            task()
+        }, "CalmTypeDecodeCleanup").start()
+    }
+
+    @Synchronized
+    private fun closeStream() {
+        val current = stream ?: return
+        stream = null
+        try {
+            client.releaseStream(current)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to release stream", e)
+        }
+    }
+
+    private fun submit(task: () -> Unit): Boolean {
+        if (executor.isShutdown) return false
+        return try {
+            executor.execute(task)
+            true
+        } catch (_: RejectedExecutionException) {
+            false
+        }
+    }
+}

@@ -46,9 +46,10 @@ import helium314.keyboard.keyboard.emoji.EmojiSearchActivity;
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.common.InsetsOutlineProvider;
-import helium314.keyboard.latin.whisper.DictationEditGuard;
-import helium314.keyboard.latin.whisper.RecordingState;
-import helium314.keyboard.latin.whisper.WhisperManager;
+import helium314.keyboard.latin.dictation.DictationEditGuard;
+import helium314.keyboard.latin.dictation.RecordingState;
+import helium314.keyboard.latin.dictation.DictationManager;
+import helium314.keyboard.latin.dictation.nemotron.NemotronModelProvider;
 import helium314.keyboard.dictionarypack.DictionaryPackConstants;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
@@ -184,7 +185,7 @@ public class LatinIME extends InputMethodService implements
     private GestureConsumer mGestureConsumer = GestureConsumer.NULL_GESTURE_CONSUMER;
 
     private final ClipboardHistoryManager mClipboardHistoryManager = new ClipboardHistoryManager(this);
-    private WhisperManager mWhisperManager;
+    private DictationManager mDictationManager;
     /** " " when the dictation lands right after a word, so it does not stick to it. */
     private String mDictationPrefix = "";
     private boolean mDictationHasOutput = false;
@@ -555,8 +556,8 @@ public class LatinIME extends InputMethodService implements
         mHandler.onCreate();
 
         // Initialize dictation
-        mWhisperManager = new WhisperManager(this);
-        mWhisperManager.setOnTranscriptionResult(text -> {
+        mDictationManager = new DictationManager(this, new NemotronModelProvider(this));
+        mDictationManager.setOnTranscriptionResult(text -> {
             final String current = mInputLogic.mConnection.getComposingText();
             if (mDictationEditGuard.isUserEdit(current)) {
                 mInputLogic.mConnection.finishComposingText();
@@ -568,7 +569,7 @@ public class LatinIME extends InputMethodService implements
             mInputLogic.mConnection.commitText(typed, 1);
             return Unit.INSTANCE;
         });
-        mWhisperManager.setOnPartialResult(text -> {
+        mDictationManager.setOnPartialResult(text -> {
             final String current = mInputLogic.mConnection.getComposingText();
             if (mDictationEditGuard.isUserEdit(current)) return Unit.INSTANCE;
             final String typed = withDictationPrefix(text);
@@ -576,7 +577,7 @@ public class LatinIME extends InputMethodService implements
             mInputLogic.mConnection.setComposingText(typed, 1);
             return Unit.INSTANCE;
         });
-        mWhisperManager.setOnCancelled(() -> {
+        mDictationManager.setOnCancelled(() -> {
             final String current = mInputLogic.mConnection.getComposingText();
             if (mDictationEditGuard.shouldClearProvisionalText(current)) {
                 mInputLogic.mConnection.commitText("", 1);
@@ -584,27 +585,27 @@ public class LatinIME extends InputMethodService implements
             mDictationEditGuard.reset();
             return Unit.INSTANCE;
         });
-        mWhisperManager.setOnRecordingFinished(() -> {
+        mDictationManager.setOnRecordingFinished(() -> {
             mInputLogic.mConnection.finishComposingText();
             mDictationEditGuard.reset();
             return Unit.INSTANCE;
         });
-        mWhisperManager.setOnModelMissing(() -> {
+        mDictationManager.setOnModelMissing(() -> {
             // the settings home shows the download card on top (ModelCard)
             launchSettings();
             return Unit.INSTANCE;
         });
-        mWhisperManager.setOnMicrophonePermissionRequired(() -> {
+        mDictationManager.setOnMicrophonePermissionRequired(() -> {
             launchSettings(SettingsActivity.EXTRA_REQUEST_MIC_PERMISSION);
             return Unit.INSTANCE;
         });
-        mWhisperManager.setOnModelReadyChanged(ready -> {
+        mDictationManager.setOnModelReadyChanged(ready -> {
             if (mSuggestionStripView != null) {
                 mSuggestionStripView.updateModelReady(ready);
             }
             return Unit.INSTANCE;
         });
-        mWhisperManager.setOnStateChanged(state -> {
+        mDictationManager.setOnStateChanged(state -> {
             if (state == RecordingState.RECORDING) {
                 // a word the user was typing must not be overwritten by the dictated text
                 mInputLogic.mConnection.finishComposingText();
@@ -613,11 +614,11 @@ public class LatinIME extends InputMethodService implements
                 mDictationEditGuard.reset();
             }
             if (mSuggestionStripView != null) {
-                mSuggestionStripView.updateWhisperState(state);
+                mSuggestionStripView.updateDictationState(state);
             }
             return Unit.INSTANCE;
         });
-        mWhisperManager.preloadModel();
+        mDictationManager.preloadModel();
 
         // Register to receive ringer mode change.
         final IntentFilter filter = new IntentFilter();
@@ -757,8 +758,8 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
-        if (mWhisperManager != null) {
-            mWhisperManager.release();
+        if (mDictationManager != null) {
+            mDictationManager.release();
         }
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
@@ -1086,7 +1087,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onWindowShown() {
         super.onWindowShown();
-        if (mWhisperManager != null) mWhisperManager.refreshModelState();
+        if (mDictationManager != null) mDictationManager.refreshModelState();
         if (isInputViewShown()) {
             setNavigationBarColor();
             workaroundForHuaweiStatusBarIssue();
@@ -1097,7 +1098,7 @@ public class LatinIME extends InputMethodService implements
     public void onWindowHidden() {
         super.onWindowHidden();
         Log.i(TAG, "onWindowHidden");
-        if (mWhisperManager != null) mWhisperManager.cancelRecording();
+        if (mDictationManager != null) mDictationManager.cancelRecording();
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
         if (mainKeyboardView != null) {
             mainKeyboardView.closing();
@@ -1119,7 +1120,7 @@ public class LatinIME extends InputMethodService implements
     void onFinishInputViewInternal(final boolean finishingInput) {
         // Before super: InputMethodService.onFinishInputView(false) calls finishComposingText(),
         // which would turn the provisional dictation text into committed text.
-        if (mWhisperManager != null) mWhisperManager.cancelRecording();
+        if (mDictationManager != null) mDictationManager.cancelRecording();
         super.onFinishInputView(finishingInput);
         Log.i(TAG, "onFinishInputView");
         cleanupInternalStateForFinishInput();
@@ -1488,20 +1489,20 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onMicPress() {
-        if (mWhisperManager != null) mWhisperManager.pressRecord();
+        if (mDictationManager != null) mDictationManager.pressRecord();
     }
 
     @Override
     public void onMicRelease() {
-        if (mWhisperManager != null) mWhisperManager.releaseRecord();
+        if (mDictationManager != null) mDictationManager.releaseRecord();
     }
 
     // This method is public for testability of LatinIME, but also in the future it should
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
-            if (mWhisperManager != null) {
-                mWhisperManager.toggleRecording();
+            if (mDictationManager != null) {
+                mDictationManager.toggleRecording();
             }
             return;
         }

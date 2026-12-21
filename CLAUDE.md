@@ -10,17 +10,17 @@ Excluded deliberately: cloud transcription, Gemini actions, send/cancel voice or
 
 ## Architecture
 
-- `latin/whisper/NemotronClient.kt`: `OnlineRecognizer`, stream creation, language option, endpoint configuration.
-- `latin/whisper/StreamingTranscriber.kt`: single-thread audio processing, partials, endpoint commits, and `inputFinished()` shutdown.
-- `latin/whisper/StreamingTranscriptState.kt`: pure partial/segment text state.
-- `latin/whisper/DictationTextAccumulator.kt`: committed deltas versus provisional tails.
-- `latin/whisper/NemotronModel.kt`: pinned model revision, exact file sizes, and legacy-model migration.
-- `latin/whisper/NemotronModelManager.kt`: resumable model downloads and validation.
-- `latin/whisper/WhisperManager.kt`: recording sessions, shared model loading, and callbacks.
-- `latin/whisper/DictationSessionState.kt` and `RecordingState.kt`: ordered session transitions and stale-callback protection.
+- `latin/dictation/DictationManager.kt`: recording sessions, shared model loading, and callbacks; depends only on the generic provider.
+- `latin/dictation/DictationEngine.kt` and `DictationModelProvider.kt`: model-neutral stream and loading boundaries.
+- `latin/dictation/nemotron/`: Nemotron engine, model provider, holder, model specification, and download implementation.
+- `latin/dictation/StreamingTranscriber.kt`: bounded single-thread decoding, partials, endpoint commits, and orderly shutdown.
+- `latin/dictation/StreamingTranscriptState.kt` and `DictationTextAccumulator.kt`: pure transcript and emitted-delta state.
+- `latin/dictation/DictationSessionState.kt` and `RecordingState.kt`: ordered session transitions and stale-callback protection.
+- `latin/dictation/DictationPrefs.kt`: centralized preference access; `DictationPreferenceMigration.kt` handles legacy keys and logs idempotently.
+- `latin/dictation/nemotron/NemotronModel.kt`: pinned model revision, display name, exact file sizes, and legacy-model migration.
 - `settings/preferences/RestorePath.kt`: canonical restore-path confinement with traversal tests.
-- `latin/LatinIME.java` and `DictationEditGuard.kt`: cursor insertion and manual-edit protection.
-- `settings/screens/WhisperScreen.kt`: dictation settings and model download.
+- `latin/LatinIME.java` and `DictationEditGuard.kt`: provider wiring, cursor insertion, and manual-edit protection.
+- `settings/screens/DictationScreen.kt`: dictation settings and model download.
 
 The model is cached only while the CalmType process is alive. `INTERNET` remains for the pinned Hugging Face download. The vendored sherpa-onnx AAR blocks F-Droid main.
 
@@ -30,7 +30,7 @@ Use JDK 21, Android SDK 35, and NDK `28.0.13004108`:
 
 ```bash
 ./gradlew testRunTestsUnitTest assembleDebug --stacktrace
-./gradlew :app:testRunTestsUnitTest --tests "helium314.keyboard.latin.whisper.*"
+./gradlew :app:testRunTestsUnitTest --tests "helium314.keyboard.latin.dictation.*"
 ```
 
 CI (`.github/workflows/build.yml`) runs the full command and uploads `CalmType-debug`.
@@ -40,7 +40,8 @@ CI (`.github/workflows/build.yml`) runs the full command and uploads `CalmType-d
 - Never log dictated text or secrets.
 - Preserve GPL, upstream attribution, and model licenses.
 - Update README, CONTRIBUTING, and NOTICE when the model or architecture changes; remove obsolete code and status documents instead of leaving stale duplicates.
-- Keep historical `whisper` package and preference keys for compatibility; use CalmType/Dictation terminology in new user-visible text.
+- Keep generic dictation code model-neutral. Put engine-specific code in `dictation/nemotron/` and test the generic boundary with fake engines.
+- Keep legacy preference and log literals only in the idempotent migration and its tests.
 - Stage exact task paths only and review the diff before committing.
 - The sandbox commit signer must authorize `cirstoph/CalmType`; do not bypass a signing rejection.
 - Record device verification in the PR with APK/commit, phone/Android version, observed behavior, and remaining issues. Never claim untested device behavior passed.

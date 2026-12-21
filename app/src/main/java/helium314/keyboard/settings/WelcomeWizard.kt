@@ -51,8 +51,8 @@ import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.UncachedInputMethodManagerUtils
 import helium314.keyboard.latin.utils.previewDark
-import helium314.keyboard.latin.whisper.ModelDownloadManager
-import helium314.keyboard.latin.whisper.NemotronModelManager
+import helium314.keyboard.latin.dictation.nemotron.NemotronDownloadManager
+import helium314.keyboard.latin.dictation.nemotron.NemotronModelManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -80,9 +80,9 @@ fun WelcomeWizard(
                 step = determineStep()
             }
     }
-    val modelState = ModelDownloadManager.state
-    LaunchedEffect(Unit) { ModelDownloadManager.refresh(ctx) }
-    LaunchedEffect(modelState) { if (step == 3 && modelState is ModelDownloadManager.State.Installed) step = 4 }
+    val modelState = NemotronDownloadManager.state
+    LaunchedEffect(Unit) { NemotronDownloadManager.refresh(ctx) }
+    LaunchedEffect(modelState) { if (step == 3 && modelState is NemotronDownloadManager.State.Installed) step = 4 }
     val useWideLayout = isWideScreen()
     val stepBackgroundColor = Color(ContextCompat.getColor(ctx, R.color.setup_step_background))
     val textColor = Color(ContextCompat.getColor(ctx, R.color.setup_text_action))
@@ -180,8 +180,8 @@ fun WelcomeWizard(
                         Text(stringResource(R.string.setup_step3_action), Modifier.weight(1f))
                     }
                 } else if (step == 3) {
-                    val sizeMB = ModelDownloadManager.sizeMB(ctx).toInt()
-                    val downloading = modelState as? ModelDownloadManager.State.Downloading
+                    val sizeMB = NemotronDownloadManager.sizeMB(ctx).toInt()
+                    val downloading = modelState as? NemotronDownloadManager.State.Downloading
                     Step(
                         step,
                         stringResource(R.string.setup_step_model_title),
@@ -189,9 +189,9 @@ fun WelcomeWizard(
                         if (downloading != null) "${(downloading.progress * 100).toInt()} %"
                         else stringResource(R.string.dictation_model_download_size, sizeMB),
                         painterResource(R.drawable.ic_mic_action_bar)
-                    ) { ModelDownloadManager.download(ctx) }
-                    if (modelState is ModelDownloadManager.State.Failed)
-                        Text(stringResource(R.string.whisper_download_failed), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                    ) { NemotronDownloadManager.download(ctx) }
+                    if (modelState is NemotronDownloadManager.State.Failed)
+                        Text(stringResource(R.string.dictation_download_failed), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
                     Spacer(Modifier.height(4.dp))
                     Row(
                         Modifier.clickable { step = 4 }

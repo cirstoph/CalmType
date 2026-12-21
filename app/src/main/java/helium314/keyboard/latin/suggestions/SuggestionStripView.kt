@@ -503,7 +503,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
     }
 
-    private var dictationState = helium314.keyboard.latin.whisper.RecordingState.IDLE
+    private var dictationState = helium314.keyboard.latin.dictation.RecordingState.IDLE
     private var dictationModelReady = false
 
     fun updateVoiceKey() {
@@ -513,7 +513,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         updateDictationIndicator()
     }
 
-    fun updateWhisperState(state: helium314.keyboard.latin.whisper.RecordingState) {
+    fun updateDictationState(state: helium314.keyboard.latin.dictation.RecordingState) {
         dictationState = state
         updateDictationIndicator()
     }
@@ -528,9 +528,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             toolbar.findViewWithTag<View>(ToolbarKey.VOICE),
             pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE),
         )
-        val recording = dictationState == helium314.keyboard.latin.whisper.RecordingState.RECORDING
-        val finalizing = dictationState == helium314.keyboard.latin.whisper.RecordingState.FINALIZING
-        val loading = dictationState == helium314.keyboard.latin.whisper.RecordingState.LOADING
+        val recording = dictationState == helium314.keyboard.latin.dictation.RecordingState.RECORDING
+        val finalizing = dictationState == helium314.keyboard.latin.dictation.RecordingState.FINALIZING
+        val loading = dictationState == helium314.keyboard.latin.dictation.RecordingState.LOADING
         val (fill, stroke, label) = when {
             recording -> Triple("#FFD32F2F", "#FFD32F2F", R.string.dictation_mic_recording)
             finalizing -> Triple("#FFD32F2F", "#FFD32F2F", R.string.dictation_mic_processing)

@@ -1,6 +1,6 @@
 # Contributing to CalmType
 
-CalmType is a focused HeliBoard fork with local, continuous dictation. Keyboard behavior comes from HeliBoard; dictation-specific changes belong in `app/src/main/java/helium314/keyboard/latin/whisper/`.
+CalmType is a focused HeliBoard fork with local, continuous dictation. Keyboard behavior comes from HeliBoard; generic dictation code belongs in `app/src/main/java/helium314/keyboard/latin/dictation/`, and model-specific adapters belong in its `nemotron/` subpackage.
 
 ## Build and test
 
@@ -8,40 +8,48 @@ Use JDK 21, Android SDK 35, and NDK `28.0.13004108`:
 
 ```bash
 ./gradlew testRunTestsUnitTest assembleDebug --stacktrace
-./gradlew :app:testRunTestsUnitTest --tests "helium314.keyboard.latin.whisper.*"
+./gradlew :app:testRunTestsUnitTest --tests "helium314.keyboard.latin.dictation.*"
 ```
 
-CI runs the full command and uploads the debug APK. Test microphone, cursor, download, and IME lifecycle behavior on a physical device before calling them verified.
+CI runs the full command and uploads the debug APK. Test microphone, cursor, download, migration, and IME lifecycle behavior on a physical device before calling them verified.
 
 ## Dictation code
 
 ```
-app/src/main/java/helium314/keyboard/latin/whisper/
-├── WhisperManager.kt           # sessions, model state, callbacks
-├── NemotronClient.kt           # OnlineRecognizer and stream configuration
-├── StreamingTranscriber.kt     # native partials, endpoints, stream shutdown
-├── StreamingTranscriptState.kt # pure partial/segment text state
-├── DictationTextAccumulator.kt # emitted deltas versus provisional tails
-├── DictationSessionState.kt    # ordered session transitions
-├── RecordingState.kt           # idle, loading, recording, finalizing
-├── DictationLanguage.kt        # shared language options for both settings UIs
-├── NemotronModel.kt            # pinned revision, file sizes, migration
-├── NemotronModelManager.kt     # resumable download and validation
-├── AudioRecorder.kt            # 16 kHz mono capture without audio accumulation
-├── TranscriptPostProcessor.kt  # cleanup, punctuation, spacing, capitalization
-├── MicPressTracker.kt          # tap/hold semantics
-└── DictationPrefs.kt           # dictation preferences
+app/src/main/java/helium314/keyboard/latin/dictation/
+├── DictationManager.kt           # sessions, shared model loading, callbacks
+├── DictationEngine.kt            # model-neutral stream boundary
+├── DictationModelProvider.kt     # model-neutral loading boundary
+├── StreamingTranscriber.kt       # bounded decoding, partials, endpoints, shutdown
+├── StreamingTranscriptState.kt   # pure partial/segment text state
+├── DictationTextAccumulator.kt   # emitted deltas versus provisional tails
+├── DictationSessionState.kt      # ordered session transitions
+├── RecordingState.kt             # idle, loading, recording, finalizing
+├── DictationLanguage.kt          # shared language options for both settings UIs
+├── DictationPrefs.kt             # centralized preference reads and writes
+├── DictationPreferenceMigration.kt # idempotent legacy-key and log migration
+├── AudioRecorder.kt              # 16 kHz mono capture without audio accumulation
+├── TranscriptPostProcessor.kt    # cleanup, punctuation, spacing, capitalization
+├── DictationTextRules.kt         # spoken punctuation and filler vocabulary
+├── MicPressTracker.kt            # tap/hold semantics
+└── nemotron/
+    ├── NemotronEngine.kt         # sherpa-onnx OnlineRecognizer adapter
+    ├── NemotronModelProvider.kt  # provider implementation used by LatinIME
+    ├── NemotronModel.kt          # pinned revision, display name, file sizes
+    ├── NemotronModelManager.kt   # resumable download and validation
+    ├── NemotronEngineHolder.kt   # process-local engine cache
+    └── NemotronDownloadManager.kt # Compose download state
 ```
 
-`LatinIME.java` inserts segment deltas and provisional text. `DictationEditGuard.kt` protects manual edits. `SuggestionStripView.kt` renders the mic indicator. `settings/preferences/RestorePath.kt` confines restored ZIP entries to the intended directory and has traversal tests.
+`LatinIME.java` supplies the Nemotron provider and inserts segment deltas and provisional text. `DictationEditGuard.kt` protects manual edits. `SuggestionStripView.kt` renders the mic indicator. `settings/preferences/RestorePath.kt` confines restored ZIP entries to the intended directory and has traversal tests.
 
 ## Repository rules
 
-- Keep one topic per pull request and add tests for pure dictation logic.
+- Keep commits focused and add tests for pure dictation logic and engine-boundary behavior.
 - Never log dictated text, API keys, or secrets.
 - Keep the local-only feature set: no cloud engines, AI actions, voice orders, background keep-alive, or in-app updater.
 - Preserve GPL, upstream attribution, and third-party model licenses.
 - Update README, this guide, and NOTICE when architecture or models change; delete obsolete files and avoid committing build outputs or scratch documents.
 - `./scripts/release.sh` is the release entry point and requires a clean tree, non-empty signing properties, authenticated `gh`, and `apksigner`; CI is defined in `.github/workflows/build.yml`.
-- The historical `whisper` package and preference keys remain for compatibility during the current migration step. Use CalmType/Dictation terminology in new user-visible text rather than renaming stored keys casually.
+- Keep legacy preference and log literals only inside the idempotent migration and its tests. New code uses `dictation` and `spoken punctuation` terminology.
 - Record architectural and product rationale in [DECISIONS.md](DECISIONS.md); keep README focused on user instructions.

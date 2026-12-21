@@ -179,9 +179,9 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_TOOLBAR_MODE = "toolbar_mode";
     public static final String PREF_TOOLBAR_HIDING_GLOBAL = "toolbar_hiding_global";
 
-    public static final String PREF_WHISPER_LANGUAGE = "whisper_language";
+    public static final String PREF_DICTATION_LANGUAGE = "dictation_language";
     public static final String PREF_MIC_BUTTON_MODE = "mic_button_mode";
-    public static final String PREF_DICTATION_VOICE_COMMANDS = "dictation_voice_commands";
+    public static final String PREF_DICTATION_SPOKEN_PUNCTUATION = "dictation_spoken_punctuation";
     public static final String PREF_DICTATION_REMOVE_FILLERS = "dictation_remove_fillers";
     public static final String PREF_DICTATION_REPLACEMENTS = "dictation_replacements";
     public static final String PREF_DICTATION_LIVE_TEXT = "dictation_live_text";

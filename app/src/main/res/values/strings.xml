@@ -1080,11 +1080,11 @@ New dictionary:
     <string name="gesture_data_take_me_there">Take me there</string>
 
     <!-- CalmType dictation -->
-    <string name="whisper_settings_title">Dictation</string>
-    <string name="whisper_language_title">Dictation language</string>
-    <string name="whisper_installed">Installed</string>
-    <string name="whisper_delete">Delete model</string>
-    <string name="whisper_download_failed">Download failed. Check your connection and try again.</string>
+    <string name="dictation_settings_title">Dictation</string>
+    <string name="dictation_language_title">Dictation language</string>
+    <string name="dictation_installed">Installed</string>
+    <string name="dictation_delete">Delete model</string>
+    <string name="dictation_download_failed">Download failed. Check your connection and try again.</string>
     <string name="dictation_mic_mode_title">Mic button</string>
     <string name="dictation_mic_mode_description">Tap to start and tap again to stop, or hold the button while speaking and release to stop.</string>
     <string name="dictation_mic_mode_auto">Tap or hold</string>
@@ -1098,6 +1098,11 @@ New dictionary:
     <string name="dictation_microphone_unavailable">Microphone unavailable</string>
     <string name="dictation_model_load_failed">Could not load the dictation model. Try downloading it again.</string>
     <string name="dictation_language_summary">The model supports 40 language locales; CalmType offers Auto, DE, EN, FR, and NL. A fixed language is recommended and controls cleanup and spoken punctuation.</string>
+    <string name="dictation_language_auto">Auto-detect</string>
+    <string name="dictation_language_de">German</string>
+    <string name="dictation_language_en">English</string>
+    <string name="dictation_language_fr">French</string>
+    <string name="dictation_language_nl">Dutch</string>
     <string name="dictation_model_description">On-device · 40 language locales · German supported · no audio leaves your phone</string>
     <string name="dictation_mic_ready">Dictation ready</string>
     <string name="dictation_mic_recording">Listening and transcribing</string>
@@ -1107,8 +1112,8 @@ New dictionary:
     <string name="dictation_live_text_title">Live text while speaking</string>
     <string name="dictation_live_text_summary">Continuously shows provisional text at the cursor while you speak. Stopping keeps the visible text and starts no additional recognition pass.</string>
     <string name="dictation_cleanup_title">Text cleanup</string>
-    <string name="dictation_voice_commands_title">Spoken punctuation</string>
-    <string name="dictation_voice_commands_summary">“point d\'interrogation”, “new line”, “Fragezeichen”… become the symbol</string>
+    <string name="dictation_spoken_punctuation_title">Spoken punctuation</string>
+    <string name="dictation_spoken_punctuation_summary">“point d\'interrogation”, “new line”, “Fragezeichen”… become the symbol</string>
     <string name="dictation_fillers_title">Remove hesitations</string>
     <string name="dictation_fillers_summary">euh, um, ähm… are dropped</string>
     <string name="dictation_replacements_label">Word replacements</string>

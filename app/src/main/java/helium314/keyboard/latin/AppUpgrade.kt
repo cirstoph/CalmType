@@ -14,6 +14,7 @@ import helium314.keyboard.latin.common.Constants.Subtype.ExtraValue
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.encodeBase36
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.dictation.DictationPreferenceMigration
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsSubtype
@@ -52,6 +53,8 @@ import kotlin.collections.set
 object AppUpgrade {
     fun checkVersionUpgrade(context: Context) {
         val prefs = context.prefs()
+        DictationPreferenceMigration.migrate(prefs)
+        DictationPreferenceMigration.deleteLegacyLogs(context)
         val oldVersion = prefs.getInt(Settings.PREF_VERSION_CODE, 0)
         if (oldVersion == BuildConfig.VERSION_CODE)
             return

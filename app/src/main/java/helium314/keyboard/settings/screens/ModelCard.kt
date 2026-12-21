@@ -23,15 +23,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.whisper.ModelDownloadManager
-import helium314.keyboard.latin.whisper.ModelDownloadManager.State
+import helium314.keyboard.latin.dictation.nemotron.NemotronDownloadManager
+import helium314.keyboard.latin.dictation.nemotron.NemotronDownloadManager.State
 
 /** Progress, error and buttons of the local model download, shared by every screen that offers it. */
 @Composable
 fun ModelDownloadControls(showDelete: Boolean) {
     val context = LocalContext.current
-    val state = ModelDownloadManager.state
-    val sizeMB = ModelDownloadManager.sizeMB(context).toInt()
+    val state = NemotronDownloadManager.state
+    val sizeMB = NemotronDownloadManager.sizeMB(context).toInt()
 
     if (state is State.Downloading) {
         Spacer(Modifier.height(8.dp))
@@ -46,7 +46,7 @@ fun ModelDownloadControls(showDelete: Boolean) {
     if (state is State.Failed) {
         Spacer(Modifier.height(4.dp))
         Text(
-            text = stringResource(R.string.whisper_download_failed),
+            text = stringResource(R.string.dictation_download_failed),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -54,13 +54,13 @@ fun ModelDownloadControls(showDelete: Boolean) {
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (state is State.Missing || state is State.Failed) {
-            OutlinedButton(onClick = { ModelDownloadManager.download(context) }) {
+            OutlinedButton(onClick = { NemotronDownloadManager.download(context) }) {
                 Text(stringResource(R.string.dictation_model_download_size, sizeMB))
             }
         }
         if (showDelete && (state is State.Installed || state is State.Failed)) {
-            TextButton(onClick = { ModelDownloadManager.delete(context) }) {
-                Text(stringResource(R.string.whisper_delete), color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = { NemotronDownloadManager.delete(context) }) {
+                Text(stringResource(R.string.dictation_delete), color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -73,11 +73,11 @@ fun ModelDownloadControls(showDelete: Boolean) {
 @Composable
 fun ModelCard() {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { ModelDownloadManager.refresh(context) }
-    val state = ModelDownloadManager.state
+    LaunchedEffect(Unit) { NemotronDownloadManager.refresh(context) }
+    val state = NemotronDownloadManager.state
     if (state is State.Installed) return
-    val redownload = ModelDownloadManager.redownloadNeeded
-    val sizeMB = ModelDownloadManager.sizeMB(context).toInt()
+    val redownload = NemotronDownloadManager.redownloadNeeded
+    val sizeMB = NemotronDownloadManager.sizeMB(context).toInt()
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

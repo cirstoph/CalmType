@@ -1,12 +1,23 @@
 import com.android.build.api.variant.ApplicationVariant
 import java.util.Properties
 
-// Release signing: secrets live in keystore.properties at the repo root (gitignored), never here.
-// storeFile=calmtype-release.jks  storePassword=...  keyAlias=calmtype  keyPassword=...
+// Release signing uses keystore.properties locally or CALMTYPE_* environment variables on CI.
 val keystoreProperties = Properties().also { props ->
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { props.load(it) }
 }
+val signingStoreFile = System.getenv("CALMTYPE_KEYSTORE_PATH") ?: keystoreProperties.getProperty("storeFile")
+val signingStorePassword = System.getenv("CALMTYPE_KEYSTORE_PASSWORD")
+    ?: keystoreProperties.getProperty("storePassword")
+val signingKeyAlias = System.getenv("CALMTYPE_KEY_ALIAS") ?: keystoreProperties.getProperty("keyAlias")
+val signingKeyPassword = System.getenv("CALMTYPE_KEY_PASSWORD")
+    ?: keystoreProperties.getProperty("keyPassword")
+val hasEnvironmentSigning = listOf(
+    System.getenv("CALMTYPE_KEYSTORE_PATH"),
+    System.getenv("CALMTYPE_KEYSTORE_PASSWORD"),
+    System.getenv("CALMTYPE_KEY_ALIAS"),
+    System.getenv("CALMTYPE_KEY_PASSWORD"),
+).all { !it.isNullOrBlank() }
 
 plugins {
     id("com.android.application")
@@ -22,8 +33,8 @@ android {
         applicationId = "app.calmtype.keyboard"
         minSdk = 21
         targetSdk = 35
-        versionCode = 10005
-        versionName = "1.0.5"
+        versionCode = 10006
+        versionName = "1.0.6"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
@@ -32,12 +43,12 @@ android {
     }
 
     signingConfigs {
-        if (keystoreProperties.isNotEmpty()) {
+        if (keystoreProperties.isNotEmpty() || hasEnvironmentSigning) {
             create("release") {
-                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = rootProject.file(requireNotNull(signingStoreFile))
+                storePassword = requireNotNull(signingStorePassword)
+                keyAlias = requireNotNull(signingKeyAlias)
+                keyPassword = requireNotNull(signingKeyPassword)
             }
         }
     }

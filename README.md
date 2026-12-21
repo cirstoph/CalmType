@@ -4,7 +4,7 @@ CalmType is a focused HeliBoard keyboard with private, on-device dictation. Nemo
 
 ## Setup
 
-1. Install the debug APK from the latest successful **CalmType CI** run (`CalmType-debug` artifact).
+1. For normal use, install a **`CalmType-release-signed`** artifact from a trusted **CalmType CI** run. `CalmType-debug` is for testing only and is not update-compatible.
 2. Enable **CalmType** in Android’s keyboard settings and select it as the current keyboard.
 3. Follow the onboarding to choose language and layout, an optional second language for multilingual suggestions, microphone access, and the **Nemotron 3.5 Streaming** download (about 682 MB, once; Wi-Fi recommended). You can skip the download and use **Settings → Dictation** later. Dictation language is configured separately.
 4. Tap the mic to start or stop dictation, or hold it while speaking.
@@ -12,6 +12,10 @@ CalmType is a focused HeliBoard keyboard with private, on-device dictation. Nemo
 Provisional text appears at the cursor while speaking. You can type between phrases; CalmType protects your edits and resumes at the cursor. Interrupted model downloads resume automatically. Recording stops after three minutes.
 
 **Mic indicator:** yellow = model unavailable or loading, green = ready, red = listening or finishing the current stream.
+
+## Updates
+
+Android updates require the same `applicationId`, the same signing certificate, and a higher `versionCode`. Always use a release APK signed with the same upload key; CI debug keys change between runners. Switching between `.debug` and release or changing keys requires a one-time uninstall, so back up first. Opening a newer signed APK offers the update; automatic update checks are not included.
 
 ## Privacy
 
@@ -25,7 +29,7 @@ Requirements: JDK 21, Android SDK 35, NDK `28.0.13004108`.
 ./gradlew testRunTestsUnitTest lintDebug assembleDebug assembleRelease --stacktrace
 ```
 
-APKs are written to `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/`. CI runs the same command and uploads the `CalmType-debug` artifact.
+APKs are written to `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/`. CI runs the same command and uploads debug plus either `CalmType-release-signed` or `CalmType-release-unsigned`, depending on the signing secrets.
 
 ## License and credits
 

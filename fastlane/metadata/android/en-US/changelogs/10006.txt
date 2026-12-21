@@ -1,0 +1,1 @@
+Restored the simple keyboard mic with a larger status dot and updated the app icon. Centered onboarding, improved download actions, and added signed release artifacts for compatible updates.

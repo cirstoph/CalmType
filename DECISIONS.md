@@ -87,3 +87,24 @@ The old wizard used custom colors and clickable rows, had no language/layout or 
 ### Consequences
 
 Unit tests cover new-install versus upgrade state, close versus language confirmation, subtype fallback, and Secondary Locale removal/deduplication. A Robolectric Native Graphics test covers mic pixels, status-dot color, and the removed background circle. The final local `testRunTestsUnitTest lintDebug assembleDebug assembleRelease` run passed with 0 lint errors; the new onboarding and icon files have no lint warnings. Actual onboarding navigation, subtype switching, dictionary behavior, permission dialogs, dynamic colors, and icon appearance still require physical-device verification. Screenshots and store presentation remain deferred.
+
+## 2026-12-21: Icon correction, onboarding layout, and signed CI releases
+
+### Context
+
+Device screenshots showed that the previous icon change affected the keyboard instead of the launcher. The keyboard should return to the original simple mic, while the launcher should carry the waves/squares design with a larger dot. Onboarding content was top-aligned, and the model actions were stacked. The user also asked why “Later” and “Close” differ and whether APK updates can work.
+
+CI debug APKs 1.0.4 and 1.0.5 were verified to have different signing-certificate SHA-256 digests. Android therefore rejects them as updates even though their version codes increase. Debug also uses the `.debug` application-id suffix, while CI release APKs were unsigned.
+
+### Decision
+
+- Restore the original `ic_mic_action_bar` vector in the keyboard and overlay only a larger semantic status dot. Keep the waves/squares design exclusively in `ic_launcher_foreground.xml`, with a larger decorative launcher dot.
+- Regenerate every legacy launcher PNG using `scripts/GenerateLauncherIcons.java` and the existing JDK requirement. This avoids new image-library dependencies and keeps adaptive and legacy icons reproducible.
+- Center onboarding vertically while retaining scrolling for small screens. Add an optional trailing action to the shared download controls so “Cancel download” and “Later” share one row in onboarding; “Close” remains below.
+- Preserve the distinct button behavior: “Cancel download” stops the active download and stays on the model step. “Later” advances to the final onboarding step without cancelling the download. “Close” marks onboarding completed and exits without cancelling the download.
+- Use signed CI release artifacts for update-compatible distribution. Gradle accepts four `CALMTYPE_*` environment values in addition to local `keystore.properties`. Complete Actions secrets produce `CalmType-release-signed`; absent secrets produce `CalmType-release-unsigned`; partial configuration fails instead of silently producing an ambiguous artifact.
+- Require the same release `applicationId`, the same upload certificate, and increasing `versionCode` for updates. Do not add an automatic update checker in this change. Switching between `.debug` and release or changing signing keys can require a one-time uninstall and data loss.
+
+### Consequences
+
+Version 1.0.6 / versionCode 10006 contains these corrections. A throwaway local keystore verified the signed Gradle path with `apksigner` v1/v2 and was deleted; a normal build without secrets produced the expected unsigned APK. Launcher generation is deterministic, CI rejects stale PNGs, and rounded legacy silhouettes avoid filled-square lint warnings. The repository owner must create and maintain `CALMTYPE_KEYSTORE_BASE64`, `CALMTYPE_KEYSTORE_PASSWORD`, `CALMTYPE_KEY_ALIAS`, and `CALMTYPE_KEY_PASSWORD` as Actions secrets; no private key is requested or stored in the repository. Actual launcher appearance, onboarding layout, and installation of a newer signed release over an older one still require device verification.

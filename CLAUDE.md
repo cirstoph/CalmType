@@ -51,3 +51,4 @@ CI (`.github/workflows/build.yml`) runs the full command and uploads `CalmType-d
 - The sandbox commit signer must authorize `cirstoph/CalmType`; do not bypass a signing rejection.
 - Record device verification in the PR with APK/commit, phone/Android version, observed behavior, and remaining issues. Never claim untested device behavior passed.
 - Record architectural and product rationale in `DECISIONS.md`; do not move reasoning or status narratives into README.
+- Regenerate legacy launcher PNGs with `java scripts/GenerateLauncherIcons.java` after editing the launcher vector. CI signs releases only with all four `CALMTYPE_*` secrets; never request or print their values.

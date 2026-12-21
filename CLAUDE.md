@@ -24,6 +24,8 @@ Excluded deliberately: cloud transcription, Gemini actions, send/cancel voice or
 - `settings/preferences/RestorePath.kt`: canonical restore-path confinement with traversal tests.
 - `latin/LatinIME.java` and `DictationEditGuard.kt`: provider wiring, cursor insertion, and manual-edit protection.
 - `settings/screens/DictationScreen.kt`: dictation settings and model download.
+- `settings/WelcomeWizard.kt`, `OnboardingSubtype.kt`, and `OnboardingPrefs.kt`: Material 3 onboarding, testable subtype construction, and versioned completion/migration state. Existing installs through versionCode 10004 skip the introductory flow; new installs receive it.
+- `latin/suggestions/DictationIndicatorDrawable.kt`: system-colored mic/waves/squares with a semantic status dot, not a background circle.
 
 The model is cached only while the CalmType process is alive. `INTERNET` remains for the pinned Hugging Face download. The vendored sherpa-onnx AAR blocks F-Droid main.
 

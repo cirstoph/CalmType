@@ -68,3 +68,22 @@ The model downloader accepted partial files by size alone, cancellation used blo
 ### Consequences
 
 The new pure JVM tests cover hash metadata, log-tag filtering, and engine-use/deletion exclusion. The final local `testRunTestsUnitTest lintDebug assembleDebug assembleRelease` run passed; lint reports 0 errors, with remaining warnings predominantly in unchanged upstream code. Download resume, backup restore, deletion during dictation, rapid restart, haptics, and microphone behavior still require physical-device verification. Version 1.0.4 / versionCode 10004 collects these maintenance changes; UI onboarding and icon redesign remain separate later changes.
+
+## 2026-12-21: Material 3 onboarding and dictation icon
+
+### Context
+
+The old wizard used custom colors and clickable rows, had no language/layout or microphone step, and could not distinguish a new install from an existing installation. The mic indicator was a semantic-colored background circle around the existing icon. The user selected three options: mic with left waves and right squares, an optional Secondary Locale rather than a second independent keyboard, and a slim HeliBoard fork.
+
+### Decision
+
+- Render the mic as an image drawable, not a background circle. The mic, two left arc segments, and four right squares use `ColorType.TOOL_BAR_KEY`, which follows the active HeliBoard/dynamic system theme. Only the small top-right dot uses semantic yellow/green/red colors. Accessibility descriptions remain state-specific.
+- Use a scrollable Material 3 onboarding with six steps: enable, select, language/layout, microphone, model, done. Reuse HeliBoard's subtype APIs, lazy list pickers, and shared model-download controls rather than creating a parallel settings system.
+- Build the primary subtype from the matching resource subtype or HeliBoard's default fallback. Add at most one optional Secondary Locale for multilingual suggestions, limited to the same script with an available dictionary. Do not change the separate dictation-language preference. Further languages and layouts remain available in Settings.
+- Track language configuration and completed onboarding version separately. Closing does not falsely mark language as configured. Choosing “later” for microphone or model must not cause repeated prompts after the flow is completed.
+- During upgrade from versionCode 1 through 10004, mark language and onboarding as configured so existing users are not asked to repeat setup. A new install has `oldVersion == 0` and receives the flow. Version 1.0.5 / versionCode 10005 introduces this migration.
+- Keep legacy upstream wizard resources even where the new Compose flow no longer references them. Removing them would require changes across 84 locale files and unnecessarily increase fork divergence; their remaining unused-resource warnings are accepted rather than hiding them with a broad baseline.
+
+### Consequences
+
+Unit tests cover new-install versus upgrade state, close versus language confirmation, subtype fallback, and Secondary Locale removal/deduplication. A Robolectric Native Graphics test covers mic pixels, status-dot color, and the removed background circle. The final local `testRunTestsUnitTest lintDebug assembleDebug assembleRelease` run passed with 0 lint errors; the new onboarding and icon files have no lint warnings. Actual onboarding navigation, subtype switching, dictionary behavior, permission dialogs, dynamic colors, and icon appearance still require physical-device verification. Screenshots and store presentation remain deferred.

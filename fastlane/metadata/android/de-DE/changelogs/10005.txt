@@ -1,0 +1,1 @@
+Neues Material-3-Onboarding für Sprache, Layout, optionale zweite Sprache, Mikrofon und Modell. Diktat-Mic mit kleiner Statusanzeige überarbeitet.

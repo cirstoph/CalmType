@@ -1,275 +1,405 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.utils.JniUtils
-import helium314.keyboard.latin.utils.Theme
-import helium314.keyboard.latin.utils.UncachedInputMethodManagerUtils
-import helium314.keyboard.latin.utils.previewDark
+import helium314.keyboard.latin.common.LocaleUtils.constructLocale
+import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
 import helium314.keyboard.latin.dictation.nemotron.NemotronDownloadManager
 import helium314.keyboard.latin.dictation.nemotron.NemotronModelManager
+import helium314.keyboard.latin.permissions.PermissionsUtil
+import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
+import helium314.keyboard.latin.utils.LayoutType
+import helium314.keyboard.latin.utils.LayoutUtils
+import helium314.keyboard.latin.utils.LayoutUtilsCustom
+import helium314.keyboard.latin.utils.ScriptUtils.script
+import helium314.keyboard.latin.utils.SubtypeLocaleUtils
+import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
+import helium314.keyboard.latin.utils.Theme
+import helium314.keyboard.latin.utils.UncachedInputMethodManagerUtils
+import helium314.keyboard.latin.utils.getDictionaryLocales
+import helium314.keyboard.latin.utils.getSecondaryLocales
+import helium314.keyboard.latin.utils.mainLayoutNameOrQwerty
+import helium314.keyboard.latin.utils.previewDark
+import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.screens.ModelDownloadControls
+import helium314.keyboard.settings.dialogs.ListPickerDialog
+import java.util.Locale
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+
+private const val LAST_SETUP_STEP = 6
 
 @Composable
 fun WelcomeWizard(
     close: () -> Unit,
-    finish: () -> Unit
+    finish: () -> Unit,
 ) {
     val ctx = LocalContext.current
+    val prefs = ctx.prefs()
     val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
     fun determineStep(): Int = when {
-        !UncachedInputMethodManagerUtils.isThisImeEnabled(ctx, imm) -> 0
+        !UncachedInputMethodManagerUtils.isThisImeEnabled(ctx, imm) -> 1
         !UncachedInputMethodManagerUtils.isThisImeCurrent(ctx, imm) -> 2
-        !NemotronModelManager(ctx).isInstalled() -> 3
-        else -> 4
+        !OnboardingPrefs.isLanguageConfigured(prefs) -> 3
+        !PermissionsUtil.checkAllPermissionsGranted(ctx, Manifest.permission.RECORD_AUDIO) -> 4
+        !NemotronModelManager(ctx).isInstalled() -> 5
+        else -> LAST_SETUP_STEP
     }
-    var step by rememberSaveable { mutableIntStateOf(determineStep()) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(step) {
-        if (step == 2)
-            scope.launch {
-                while (step == 2 && !UncachedInputMethodManagerUtils.isThisImeCurrent(ctx, imm)) {
-                    delay(50)
-                }
-                step = determineStep()
-            }
+    var step by rememberSaveable {
+        mutableIntStateOf(if (!OnboardingPrefs.isCompleted(prefs) &&
+                !UncachedInputMethodManagerUtils.isThisImeEnabled(ctx, imm)) 0 else determineStep())
     }
+    var microphoneDenied by rememberSaveable { mutableStateOf(false) }
     val modelState = NemotronDownloadManager.state
+    val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        step = determineStep()
+    }
+    val microphoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        microphoneDenied = !granted
+        if (granted) step = 5
+    }
+
     LaunchedEffect(Unit) { NemotronDownloadManager.refresh(ctx) }
-    LaunchedEffect(modelState) { if (step == 3 && modelState is NemotronDownloadManager.State.Installed) step = 4 }
-    val useWideLayout = isWideScreen()
-    val stepBackgroundColor = Color(ContextCompat.getColor(ctx, R.color.setup_step_background))
-    val textColor = Color(ContextCompat.getColor(ctx, R.color.setup_text_action))
-    val textColorDim = textColor.copy(alpha = 0.5f)
-    val titleColor = Color(ContextCompat.getColor(ctx, R.color.setup_text_title))
-    val appName = stringResource(ctx.applicationInfo.labelRes)
-    @Composable fun bigText() {
-        val resource = if (step == 0) R.string.setup_welcome_title else R.string.setup_steps_title
-        Column(Modifier.padding(bottom = 36.dp)) {
-            Text(
-                stringResource(resource, appName),
-                style = MaterialTheme.typography.displayMedium,
-                textAlign = TextAlign.Center,
-                color = titleColor,
-            )
-            if (JniUtils.sHaveGestureLib)
-                Text(
-                    stringResource(R.string.setup_welcome_additional_description),
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.End,
-                    color = titleColor,
-                    modifier = Modifier.fillMaxWidth()
-                )
+    LaunchedEffect(step) {
+        if (step == 2) {
+            while (step == 2 && !UncachedInputMethodManagerUtils.isThisImeCurrent(ctx, imm)) delay(250)
+            step = determineStep()
+        } else if (step == 4) {
+            microphoneDenied = false
+            if (PermissionsUtil.checkAllPermissionsGranted(ctx, Manifest.permission.RECORD_AUDIO)) step = 5
         }
     }
-    @Composable
-    fun ColumnScope.Step(step: Int, title: String, instruction: String, actionText: String, icon: Painter, action: () -> Unit) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("1", color = if (step == 1) titleColor else textColorDim)
-            Text("2", color = if (step == 2) titleColor else textColorDim)
-            Text("3", color = if (step == 3) titleColor else textColorDim)
-            Text("4", color = if (step == 4) titleColor else textColorDim)
-        }
-        Column(Modifier
-            .background(color = stepBackgroundColor)
-            .padding(16.dp)
-        ) {
-            Text(title)
-            Text(instruction, style = MaterialTheme.typography.bodyLarge.merge(color = textColor))
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(
-            Modifier.clickable { action() }
-                .background(color = stepBackgroundColor)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(icon, null, Modifier.padding(end = 6.dp).size(32.dp), tint = textColor)
-            Text(actionText, Modifier.weight(1f))
-        }
+    LaunchedEffect(modelState) {
+        if (step == 5 && modelState is NemotronDownloadManager.State.Installed) step = LAST_SETUP_STEP
     }
-    @Composable fun steps() {
-        if (step == 0)
-            Step0 { step = 1 }
-        else
-            Column {
-                val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-                    step = determineStep()
-                }
-                if (step == 1) {
-                    Step(
-                        step,
-                        stringResource(R.string.setup_step1_title, appName),
-                        stringResource(R.string.setup_step1_instruction, appName),
-                        stringResource(R.string.setup_step1_action),
-                        painterResource(R.drawable.ic_setup_key)
-                    ) {
-                        val intent = Intent()
-                        intent.action = Settings.ACTION_INPUT_METHOD_SETTINGS
-                        intent.addCategory(Intent.CATEGORY_DEFAULT)
-                        launcher.launch(intent)
-                    }
-                } else if (step == 2) {
-                    Step(
-                        step,
-                        stringResource(R.string.setup_step2_title, appName),
-                        stringResource(R.string.setup_step2_instruction, appName),
-                        stringResource(R.string.setup_step2_action),
-                        painterResource(R.drawable.ic_setup_select),
-                        imm::showInputMethodPicker
+
+    fun closeOnboarding() {
+        OnboardingPrefs.markCompleted(prefs)
+        close()
+    }
+    fun finishOnboarding() {
+        OnboardingPrefs.markCompleted(prefs)
+        finish()
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)) {
+                if (step > 0) {
+                    LinearProgressIndicator(
+                        progress = { (step / LAST_SETUP_STEP.toFloat()).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        Modifier.clickable { close() }
-                            .background(color = stepBackgroundColor)
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.sym_keyboard_language_switch),
-                            null,
-                            Modifier.padding(end = 6.dp).size(32.dp),
-                            tint = textColor
-                        )
-                        Text(stringResource(R.string.setup_step3_action), Modifier.weight(1f))
-                    }
-                } else if (step == 3) {
-                    val sizeMB = NemotronDownloadManager.sizeMB(ctx).toInt()
-                    val downloading = modelState as? NemotronDownloadManager.State.Downloading
-                    Step(
-                        step,
-                        stringResource(R.string.setup_step_model_title),
-                        stringResource(R.string.setup_step_model_instruction, sizeMB),
-                        if (downloading != null) "${(downloading.progress * 100).toInt()} %"
-                        else stringResource(R.string.dictation_model_download_size, sizeMB),
-                        painterResource(R.drawable.ic_mic_action_bar)
-                    ) { NemotronDownloadManager.download(ctx) }
-                    if (modelState is NemotronDownloadManager.State.Failed)
-                        Text(stringResource(R.string.dictation_download_failed), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        Modifier.clickable { step = 4 }
-                            .background(color = stepBackgroundColor)
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(painterResource(R.drawable.sym_keyboard_language_switch), null, Modifier.padding(end = 6.dp).size(32.dp), tint = textColor)
-                        Text(stringResource(R.string.dictation_model_later), Modifier.weight(1f))
-                    }
-                } else { // step 4: done
-                    Step(
-                        step,
-                        stringResource(R.string.setup_step3_title),
-                        stringResource(R.string.setup_step3_instruction, appName),
-                        stringResource(R.string.setup_step3_action),
-                        painterResource(R.drawable.sym_keyboard_language_switch),
-                        close
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.setup_progress, step, LAST_SETUP_STEP),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        Modifier.clickable { finish() }
-                            .background(color = stepBackgroundColor)
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_setup_check),
-                            null,
-                            Modifier.padding(end = 6.dp).size(32.dp),
-                            tint = textColor
-                        )
-                        Text(stringResource(R.string.setup_finish_action), Modifier.weight(1f))
-                    }
+                    Spacer(Modifier.height(24.dp))
                 }
-            }
-    }
-    Surface {
-        CompositionLocalProvider(
-            LocalContentColor provides textColor,
-            LocalTextStyle provides MaterialTheme.typography.titleLarge.merge(color = textColor),
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (useWideLayout)
-                    Row {
-                        Box(Modifier.weight(0.4f)) {
-                            bigText()
-                        }
-                        Box(Modifier.weight(0.6f)) {
-                            steps()
+                when (step) {
+                    0 -> SetupPage(
+                        title = stringResource(R.string.setup_welcome_title, stringResource(ctx.applicationInfo.labelRes)),
+                        instruction = stringResource(R.string.setup_private_instruction),
+                    ) {
+                        Button(onClick = { step = 1 }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.setup_start_action))
                         }
                     }
-                else
-                    Column {
-                        bigText()
-                        steps()
+                    1 -> SetupPage(
+                        title = stringResource(R.string.setup_step1_title, stringResource(ctx.applicationInfo.labelRes)),
+                        instruction = stringResource(R.string.setup_step1_instruction, stringResource(ctx.applicationInfo.labelRes)),
+                    ) {
+                        Button(
+                            onClick = {
+                                activityLauncher.launch(
+                                    Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).addCategory(Intent.CATEGORY_DEFAULT)
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.setup_step1_action))
+                        }
                     }
+                    2 -> SetupPage(
+                        title = stringResource(R.string.setup_step2_title, stringResource(ctx.applicationInfo.labelRes)),
+                        instruction = stringResource(R.string.setup_step2_instruction, stringResource(ctx.applicationInfo.labelRes)),
+                    ) {
+                        Button(onClick = imm::showInputMethodPicker, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.setup_step2_action))
+                        }
+                    }
+                    3 -> LanguageSetupStep(onConfigured = { step = determineStep() })
+                    4 -> SetupPage(
+                        title = stringResource(R.string.setup_mic_title),
+                        instruction = stringResource(R.string.setup_mic_instruction),
+                    ) {
+                        Button(
+                            onClick = { microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.setup_mic_action))
+                        }
+                        if (microphoneDenied) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.setup_mic_denied),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        TextButton(onClick = { step = 5 }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.setup_continue_without_dictation))
+                        }
+                    }
+                    5 -> SetupPage(
+                        title = stringResource(R.string.setup_step_model_title),
+                        instruction = stringResource(
+                            R.string.setup_step_model_instruction,
+                            NemotronDownloadManager.sizeMB(ctx).toInt(),
+                        ),
+                    ) {
+                        ModelDownloadControls(showDelete = false)
+                        TextButton(onClick = { step = LAST_SETUP_STEP }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.dictation_model_later))
+                        }
+                    }
+                    else -> SetupPage(
+                        title = stringResource(R.string.setup_step3_title),
+                        instruction = stringResource(
+                            R.string.setup_step3_instruction,
+                            stringResource(ctx.applicationInfo.labelRes),
+                        ),
+                    ) {
+                        Button(onClick = ::closeOnboarding, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.setup_step3_action))
+                        }
+                        TextButton(onClick = ::finishOnboarding, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.setup_finish_action))
+                        }
+                    }
+                }
+                if (step in 1 until LAST_SETUP_STEP) {
+                    Spacer(Modifier.height(16.dp))
+                    TextButton(onClick = ::closeOnboarding, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.dialog_close))
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-fun Step0(onClick: () -> Unit) {
+private fun SetupPage(
+    title: String,
+    instruction: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(painterResource(R.drawable.setup_welcome_image), null)
-        Row(Modifier.clickable { onClick() }
-            .padding(top = 4.dp, start = 4.dp, end = 4.dp)
-            //.background(color = MaterialTheme.colorScheme.primary)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineMedium,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = instruction,
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(24.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
-            Spacer(Modifier.weight(1f))
-            Text(
-                stringResource(R.string.setup_start_action),
-                modifier = Modifier.padding(horizontal = 16.dp)
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = content,
             )
+        }
+    }
+}
+
+private data class SecondaryLocaleChoice(val locale: Locale?)
+
+@Composable
+private fun LanguageSetupStep(onConfigured: () -> Unit) {
+    val ctx = LocalContext.current
+    val resources = LocalResources.current
+    val prefs = ctx.prefs()
+    val initialSubtype = remember { SubtypeSettings.getSelectedSubtype(prefs).toSettingsSubtype() }
+    var primaryTag by rememberSaveable { mutableStateOf(initialSubtype.locale.toLanguageTag()) }
+    var layout by rememberSaveable { mutableStateOf(initialSubtype.mainLayoutName() ?: SubtypeLocaleUtils.QWERTY) }
+    var secondaryTag by rememberSaveable {
+        mutableStateOf(getSecondaryLocales(initialSubtype.extraValues).firstOrNull()?.toLanguageTag().orEmpty())
+    }
+    var showPrimaryPicker by remember { mutableStateOf(false) }
+    var showLayoutPicker by remember { mutableStateOf(false) }
+    var showSecondaryPicker by remember { mutableStateOf(false) }
+    val primaryLocale = remember(primaryTag) { primaryTag.constructLocale() }
+    val secondaryLocale = remember(secondaryTag) {
+        secondaryTag.takeIf { it.isNotEmpty() }?.constructLocale()
+    }
+    val locales = remember {
+        (SubtypeSettings.getAvailableSubtypeLocales() + initialSubtype.locale)
+            .filter { it.toLanguageTag() != SubtypeLocaleUtils.NO_LANGUAGE }
+            .distinctBy { it.toLanguageTag() }
+            .sortedBy { it.localizedDisplayName(resources) }
+    }
+    val layouts = remember(primaryLocale) {
+        (LayoutUtils.getAvailableLayouts(LayoutType.MAIN, ctx, primaryLocale) +
+                LayoutUtilsCustom.getLayoutFiles(LayoutType.MAIN, ctx, primaryLocale).map { it.name })
+            .distinct()
+            .sortedBy { SubtypeLocaleUtils.getLayoutDisplayNameInSystemLocale(it, primaryLocale) }
+    }
+    val secondaryChoices = remember(primaryLocale) {
+        listOf(SecondaryLocaleChoice(null)) + getDictionaryLocales(ctx)
+            .filter { it != primaryLocale && it.script() == primaryLocale.script() }
+            .sortedBy { it.localizedDisplayName(resources) }
+            .map { SecondaryLocaleChoice(it) }
+    }
+
+    SetupPage(
+        title = stringResource(R.string.setup_language_title),
+        instruction = stringResource(R.string.setup_language_instruction),
+    ) {
+        OnboardingPickerField(
+            label = stringResource(R.string.setup_primary_language),
+            value = primaryLocale.localizedDisplayName(resources),
+            onClick = { showPrimaryPicker = true },
+        )
+        OnboardingPickerField(
+            label = stringResource(R.string.setup_keyboard_layout),
+            value = SubtypeLocaleUtils.getLayoutDisplayNameInSystemLocale(layout, primaryLocale),
+            onClick = { showLayoutPicker = true },
+        )
+        OnboardingPickerField(
+            label = stringResource(R.string.setup_secondary_language),
+            value = secondaryLocale?.localizedDisplayName(resources)
+                ?: stringResource(R.string.action_none),
+            onClick = { showSecondaryPicker = true },
+        )
+        Text(
+            text = stringResource(R.string.setup_secondary_language_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(
+            onClick = {
+                val resourceSubtype = SubtypeSettings.getResourceSubtypesForLocale(primaryLocale)
+                    .firstOrNull { it.mainLayoutNameOrQwerty() == layout }
+                    ?.toSettingsSubtype()
+                val fallbackSubtype = SubtypeUtilsAdditional.createDefaultSubtype(primaryLocale).toSettingsSubtype()
+                val configuredSubtype = buildOnboardingSubtype(
+                    resourceSubtype,
+                    fallbackSubtype,
+                    layout,
+                    secondaryLocale,
+                )
+                SubtypeUtilsAdditional.changeAdditionalSubtype(initialSubtype, configuredSubtype, ctx)
+                OnboardingPrefs.markLanguageConfigured(prefs)
+                onConfigured()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.setup_language_continue))
+        }
+    }
+
+    if (showPrimaryPicker) {
+        ListPickerDialog(
+            onDismissRequest = { showPrimaryPicker = false },
+            items = locales,
+            selectedItem = primaryLocale,
+            onItemSelected = {
+                primaryTag = it.toLanguageTag()
+                layout = SubtypeSettings.getMatchingMainLayoutNameForLocale(it)
+                secondaryTag = ""
+            },
+            title = { Text(stringResource(R.string.setup_primary_language)) },
+            getItemName = { it.localizedDisplayName(resources) },
+        )
+    }
+    if (showLayoutPicker) {
+        ListPickerDialog(
+            onDismissRequest = { showLayoutPicker = false },
+            items = layouts,
+            selectedItem = layout,
+            onItemSelected = { layout = it },
+            title = { Text(stringResource(R.string.setup_keyboard_layout)) },
+            getItemName = { SubtypeLocaleUtils.getLayoutDisplayNameInSystemLocale(it, primaryLocale) },
+        )
+    }
+    if (showSecondaryPicker) {
+        ListPickerDialog(
+            onDismissRequest = { showSecondaryPicker = false },
+            items = secondaryChoices,
+            selectedItem = SecondaryLocaleChoice(secondaryLocale),
+            onItemSelected = { secondaryTag = it.locale?.toLanguageTag().orEmpty() },
+            title = { Text(stringResource(R.string.setup_secondary_language)) },
+            getItemName = {
+                it.locale?.localizedDisplayName(resources) ?: stringResource(R.string.action_none)
+            },
+        )
+    }
+}
+
+@Composable
+private fun OnboardingPickerField(label: String, value: String, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            Text(text = label, style = MaterialTheme.typography.labelLarge)
+            Text(text = value, style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -277,22 +407,10 @@ fun Step0(onClick: () -> Unit) {
 @Preview
 @Composable
 private fun Preview() {
+    initPreview(LocalContext.current)
     Theme(previewDark) {
         Surface {
-            WelcomeWizard({}) {  }
-        }
-    }
-}
-
-@Preview(
-    // content cut off on real device, but not here... great?
-    device = "spec:orientation=landscape,width=400dp,height=780dp"
-)
-@Composable
-private fun WidePreview() {
-    Theme(previewDark) {
-        Surface {
-            WelcomeWizard({}) {  }
+            WelcomeWizard({}) { }
         }
     }
 }

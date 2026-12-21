@@ -6,7 +6,7 @@ CalmType is a focused HeliBoard keyboard with private, on-device dictation. Nemo
 
 1. Install the debug APK from the latest successful **CalmType CI** run (`CalmType-debug` artifact).
 2. Enable **CalmType** in Android’s keyboard settings and select it as the current keyboard.
-3. Open **CalmType Settings → Dictation** and download **Nemotron 3.5 Streaming** (about 682 MB, once; Wi-Fi recommended).
+3. Follow the onboarding to choose language and layout, an optional second language for multilingual suggestions, microphone access, and the **Nemotron 3.5 Streaming** download (about 682 MB, once; Wi-Fi recommended). You can skip the download and use **Settings → Dictation** later. Dictation language is configured separately.
 4. Tap the mic to start or stop dictation, or hold it while speaking.
 
 Provisional text appears at the cursor while speaking. You can type between phrases; CalmType protects your edits and resumes at the cursor. Interrupted model downloads resume automatically. Recording stops after three minutes.

@@ -597,6 +597,20 @@ language, hence "No language". -->
     <string name="setup_step3_action">Configure the keyboard</string>
     <!-- The label of the button that finishes the setup wizard. -->
     <string name="setup_finish_action">Finished</string>
+    <string name="setup_progress">Step %1$d of %2$d</string>
+    <string name="setup_private_instruction">Private, on-device dictation and a keyboard that stays out of your way. No audio or transcriptions are sent to a server.</string>
+    <string name="setup_language_title">Language and layout</string>
+    <string name="setup_language_instruction">Choose your main language and keyboard layout, plus an optional second language for multilingual typing. More languages and layouts are available later in Settings. Dictation language is configured separately.</string>
+    <string name="setup_primary_language">Main language</string>
+    <string name="setup_keyboard_layout">Keyboard layout</string>
+    <string name="setup_secondary_language">Second language (optional)</string>
+    <string name="setup_secondary_language_hint">Used for multilingual suggestions when a dictionary is available for the same script. You can change this later in the keyboard settings.</string>
+    <string name="setup_language_continue">Save and continue</string>
+    <string name="setup_mic_title">Microphone access</string>
+    <string name="setup_mic_instruction">Allow microphone access for offline dictation. Audio and transcription stay on this device.</string>
+    <string name="setup_mic_action">Allow microphone</string>
+    <string name="setup_mic_denied">Microphone access was not granted. You can continue and change this later in Android Settings.</string>
+    <string name="setup_continue_without_dictation">Continue without dictation</string>
     <!-- Option to show setup wizard icon. Legacy setting only displayed for Android 9 and older. -->
     <string name="show_setup_wizard_icon">Show app icon</string>
     <!-- Description for the option to show setup wizard application icon of this IME in the launcher. -->

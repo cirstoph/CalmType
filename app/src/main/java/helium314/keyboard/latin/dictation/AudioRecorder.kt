@@ -7,7 +7,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
 
-private const val TAG = "AudioRecorder"
+private const val TAG = DictationLogTags.AUDIO
 private const val SAMPLE_RATE = 16000
 
 class AudioRecorder {

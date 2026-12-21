@@ -71,6 +71,14 @@ public final class AudioAndHapticFeedbackManager {
         mVibrator.vibrate(milliseconds);
     }
 
+    public void vibrateIfEnabled(final long milliseconds) {
+        if (mSettingsValues == null || !mSettingsValues.mVibrateOn ||
+                (mDoNotDisturb && !mSettingsValues.mVibrateInDndMode)) {
+            return;
+        }
+        vibrate(milliseconds);
+    }
+
     private boolean reevaluateIfSoundIsOn() {
         if (mSettingsValues == null || !mSettingsValues.mSoundOn || mAudioManager == null || mDoNotDisturb) {
             return false;

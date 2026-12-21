@@ -3,28 +3,24 @@ package helium314.keyboard.latin.dictation.nemotron
 
 import android.content.Context
 import android.util.Log
+import helium314.keyboard.latin.dictation.DictationLogTags
 import helium314.keyboard.latin.dictation.DictationPrefs
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
-private const val TAG = "NemotronModelManager"
+private const val TAG = DictationLogTags.MODEL_MANAGER
 private val HF_BASE =
     "https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/resolve/${NemotronModel.REVISION}"
 private const val MAX_REDIRECTS = 5
 private const val MAX_DOWNLOAD_ATTEMPTS = 3
-
-private data class NemotronFile(val name: String, val expectedSize: Long) {
-    val url: String get() = "$HF_BASE/$name"
-}
-
-private val NEMOTRON_FILES = NemotronModel.FILE_SIZES.map { (name, size) ->
-    NemotronFile(name, size)
-}
-private val TOTAL_BYTES = NEMOTRON_FILES.sumOf { it.expectedSize }
 
 class NemotronModelManager(private val context: Context) {
     private fun modelRoot(): File = context.getExternalFilesDir(null) ?: context.filesDir
@@ -37,7 +33,7 @@ class NemotronModelManager(private val context: Context) {
 
     fun isInstalled(): Boolean = NemotronModel.isInstalled(modelRoot())
 
-    fun totalDownloadSizeBytes(): Long = TOTAL_BYTES
+    fun totalDownloadSizeBytes(): Long = NemotronModel.TOTAL_BYTES
 
     fun deleteModel(): Boolean = getModelDir().deleteRecursively()
 
@@ -57,20 +53,42 @@ class NemotronModelManager(private val context: Context) {
     suspend fun downloadModel(onProgress: (Float) -> Unit): Boolean =
         withContext(Dispatchers.IO) {
             val dir = getModelDir()
+            val validFiles = mutableSetOf<String>()
             var cumulative = 0L
-            onProgress(0f)
-            for (file in NEMOTRON_FILES) {
-                val target = File(dir, file.name)
-                if (target.isFile && target.length() == file.expectedSize) {
-                    cumulative += target.length()
-                    onProgress((cumulative.toFloat() / TOTAL_BYTES).coerceIn(0f, 0.99f))
+            var requiredBytes = 0L
+            for (spec in NemotronModel.FILES) {
+                ensureActive()
+                val target = File(dir, spec.name)
+                if (target.isFile && NemotronModel.hasExpectedHash(target, spec)) {
+                    validFiles += spec.name
+                    cumulative += spec.size
+                } else {
+                    if (target.exists()) target.delete()
+                    val temp = File(dir, "${spec.name}.tmp")
+                    if (temp.isFile && temp.length() > spec.size) temp.delete()
+                    val resumable = if (temp.isFile) temp.length() else 0L
+                    requiredBytes += spec.size - resumable
+                }
+            }
+            if (requiredBytes > dir.usableSpace) {
+                Log.w(TAG, "Insufficient storage: $requiredBytes bytes required")
+                return@withContext false
+            }
+
+            onProgress((cumulative.toFloat() / NemotronModel.TOTAL_BYTES).coerceIn(0f, 0.99f))
+            for (spec in NemotronModel.FILES) {
+                ensureActive()
+                if (spec.name in validFiles) {
+                    onProgress((cumulative.toFloat() / NemotronModel.TOTAL_BYTES).coerceIn(0f, 0.99f))
                     continue
                 }
-                if (target.exists()) target.delete()
-                val temp = File(dir, "${file.name}.tmp")
+                val target = File(dir, spec.name)
+                val temp = File(dir, "${spec.name}.tmp")
                 val base = cumulative
-                val ok = downloadFile(file, temp) { fileBytes ->
-                    onProgress(((base + fileBytes).toFloat() / TOTAL_BYTES).coerceIn(0f, 0.99f))
+                val ok = downloadFile(spec, temp) { fileBytes ->
+                    onProgress(
+                        ((base + fileBytes).toFloat() / NemotronModel.TOTAL_BYTES).coerceIn(0f, 0.99f)
+                    )
                 }
                 if (!ok) return@withContext false
                 if (target.exists()) target.delete()
@@ -85,17 +103,26 @@ class NemotronModelManager(private val context: Context) {
             true
         }
 
-    private fun downloadFile(file: NemotronFile, target: File, onBytes: (Long) -> Unit): Boolean {
+    private suspend fun downloadFile(
+        spec: NemotronModel.FileSpec,
+        target: File,
+        onBytes: (Long) -> Unit,
+    ): Boolean {
         repeat(MAX_DOWNLOAD_ATTEMPTS) { attempt ->
-            val offset = if (target.isFile) target.length() else 0L
-            if (offset == file.expectedSize) return true
-            if (offset > file.expectedSize) {
+            currentCoroutineContext().ensureActive()
+            var offset = if (target.isFile) target.length() else 0L
+            if (offset == spec.size) {
+                if (NemotronModel.hasExpectedHash(target, spec)) return true
                 target.delete()
-                return@repeat
+                offset = 0L
+            }
+            if (offset > spec.size) {
+                target.delete()
+                offset = 0L
             }
             var connection: HttpURLConnection? = null
             try {
-                val current = openConnectionFollowRedirects(file.url, offset)
+                val current = openConnectionFollowRedirects(urlFor(spec), offset)
                 connection = current
                 val code = current.responseCode
                 if (offset > 0L && code == HttpURLConnection.HTTP_OK) {
@@ -103,7 +130,7 @@ class NemotronModelManager(private val context: Context) {
                     return@repeat
                 }
                 if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
-                    Log.w(TAG, "HTTP $code for ${file.name}")
+                    Log.w(TAG, "HTTP $code for ${spec.name}")
                     return@repeat
                 }
                 val append = offset > 0L && code == HttpURLConnection.HTTP_PARTIAL
@@ -111,6 +138,7 @@ class NemotronModelManager(private val context: Context) {
                     FileOutputStream(target, append).use { output ->
                         val buffer = ByteArray(64 * 1024)
                         while (true) {
+                            currentCoroutineContext().ensureActive()
                             val count = input.read(buffer)
                             if (count == -1) break
                             output.write(buffer, 0, count)
@@ -118,17 +146,26 @@ class NemotronModelManager(private val context: Context) {
                         }
                     }
                 }
-                if (target.length() == file.expectedSize) return true
-                Log.w(TAG, "Incomplete ${file.name}: ${target.length()} / ${file.expectedSize} bytes")
+                if (target.length() == spec.size) {
+                    if (NemotronModel.hasExpectedHash(target, spec)) return true
+                    Log.w(TAG, "Checksum mismatch for ${spec.name}")
+                    target.delete()
+                } else {
+                    Log.w(TAG, "Incomplete ${spec.name}: ${target.length()} / ${spec.size} bytes")
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Download attempt ${attempt + 1} failed for ${file.name}", e)
+                Log.w(TAG, "Download attempt ${attempt + 1} failed for ${spec.name}", e)
             } finally {
                 connection?.disconnect()
             }
-            if (attempt < MAX_DOWNLOAD_ATTEMPTS - 1) Thread.sleep(500L * (attempt + 1))
+            if (attempt < MAX_DOWNLOAD_ATTEMPTS - 1) delay(500L * (attempt + 1))
         }
-        return target.isFile && target.length() == file.expectedSize
+        return target.isFile && NemotronModel.hasExpectedHash(target, spec)
     }
+
+    private fun urlFor(spec: NemotronModel.FileSpec): String = "$HF_BASE/${spec.name}"
 
     private fun openConnectionFollowRedirects(urlString: String, rangeStart: Long): HttpURLConnection {
         var currentUrl = urlString
@@ -145,7 +182,7 @@ class NemotronModelManager(private val context: Context) {
                 val code = connection.responseCode
                 if (code !in 300..399) return connection
                 val location = connection.getHeaderField("Location")
-                    ?: throw Exception("Redirect without Location header")
+                    ?: throw Exception("Redirect without Location")
                 connection.disconnect()
                 currentUrl = URL(URL(currentUrl), location).toString()
             } catch (e: Exception) {

@@ -1117,7 +1117,7 @@ New dictionary:
     <string name="dictation_fillers_title">Remove hesitations</string>
     <string name="dictation_fillers_summary">euh, um, ähm… are dropped</string>
     <string name="dictation_replacements_label">Word replacements</string>
-    <string name="dictation_replacements_hint">One per line: heard => wanted (e.g. digitisse => Digitis)</string>
+    <string name="dictation_replacements_hint">One per line: heard => wanted (e.g. calmtype => CalmType)</string>
     <string name="dictation_model_missing_toast">No dictation model yet. Download it in the settings.</string>
     <string name="dictation_model_redownload_toast">Dictation model update required. Opening the settings.</string>
     <string name="dictation_model_card_missing_title">Dictation model not downloaded</string>
@@ -1125,6 +1125,12 @@ New dictionary:
     <string name="dictation_model_card_redownload_title">Dictation model update required</string>
     <string name="dictation_model_card_redownload_summary">The previous model is incompatible. Download the current model (%1$d MB, once).</string>
     <string name="dictation_model_download_size">Download (%1$d MB)</string>
+    <string name="dictation_model_download_cancel">Cancel download</string>
+    <string name="dictation_model_cancelling">Cancelling download…</string>
+    <string name="dictation_model_deleting">Deleting model…</string>
+    <string name="dictation_delete_active">Stop dictation and wait for it to finish before deleting the model.</string>
+    <string name="dictation_delete_failed">The model could not be deleted. Try again.</string>
+    <string name="dictation_save_log_warning">The export contains only CalmType warnings and errors, not the separate HeliBoard log. Review the file before sharing it.</string>
     <string name="dictation_model_later">Later</string>
     <string name="setup_step_model_title">Download the dictation model</string>
     <string name="setup_step_model_instruction">Offline dictation runs on your device with Nemotron 3.5 Streaming (%1$d MB, downloaded once, Wi-Fi recommended). Nothing you say leaves the phone.</string>

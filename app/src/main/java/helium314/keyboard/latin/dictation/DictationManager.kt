@@ -7,7 +7,9 @@ import android.content.pm.PackageManager
 import android.util.Log
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val TAG = "CalmTypeDictation"
+private const val TAG = DictationLogTags.MANAGER
 private const val MAX_RECORDING_MS = 3 * 60 * 1000L
 
 class DictationManager(
@@ -34,7 +36,9 @@ class DictationManager(
     private val micPress = MicPressTracker()
     private var maxDurationJob: Job? = null
     private val textAccumulator = DictationTextAccumulator()
-    private var modelLoad: CompletableDeferred<Boolean>? = null
+    @Volatile private var modelLoad: CompletableDeferred<Boolean>? = null
+    private var sessionEngineUse = false
+    private var sessionEngineReleasePending = false
 
     val isRecording: Boolean get() = sessionState.current == RecordingState.RECORDING
 
@@ -72,10 +76,12 @@ class DictationManager(
         maxDurationJob = null
         recorder.onSamples = null
         recorder.stop()
-        streaming?.discard()
+        val transcriber = streaming
+        transcriber?.discard()
         streaming = null
+        releaseSessionEngineAfter(transcriber)
         onCancelled?.invoke()
-        resetState()
+        resetState(releaseEngine = false)
     }
 
     fun pressRecord() {
@@ -94,6 +100,11 @@ class DictationManager(
 
     private fun startSession() {
         if (!sessionState.beginLoading()) {
+            showBusy()
+            return
+        }
+        if (!acquireSessionEngine()) {
+            resetState(releaseEngine = false)
             showBusy()
             return
         }
@@ -144,7 +155,8 @@ class DictationManager(
         val loaded = engine != null
         onModelReadyChanged?.invoke(loaded)
         if (loaded || !modelProvider.isInstalled()) return
-        loadModelAsync()
+        if (!DictationEngineUse.acquire()) return
+        loadModelAsync().invokeOnCompletion { DictationEngineUse.release() }
     }
 
     fun refreshModelState() = preloadModel()
@@ -154,16 +166,21 @@ class DictationManager(
         modelLoad?.let { if (!it.isCompleted) return it }
         val load = CompletableDeferred<Boolean>()
         modelLoad = load
-        scope.launch {
+        val job = scope.launch {
             val ready = try {
                 withContext(Dispatchers.IO) { loadEngineInternal() } && engine != null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Model preload failed", e)
                 false
             }
             onModelReadyChanged?.invoke(ready)
-            if (modelLoad === load) modelLoad = null
             load.complete(ready)
+        }
+        job.invokeOnCompletion {
+            if (modelLoad === load) modelLoad = null
+            load.complete(false)
         }
         return load
     }
@@ -232,7 +249,7 @@ class DictationManager(
             Toast.makeText(context, R.string.dictation_microphone_unavailable, Toast.LENGTH_SHORT).show()
             return
         }
-        Haptics.vibrate(context, 50)
+        AudioAndHapticFeedbackManager.getInstance().vibrateIfEnabled(50)
         onStateChanged?.invoke(RecordingState.RECORDING)
         armMaxDuration()
     }
@@ -262,7 +279,7 @@ class DictationManager(
         if (!isRecording) return
         maxDurationJob?.cancel()
         maxDurationJob = null
-        Haptics.vibrate(context, 100)
+        AudioAndHapticFeedbackManager.getInstance().vibrateIfEnabled(100)
         stopLocalRecording()
     }
 
@@ -271,7 +288,6 @@ class DictationManager(
         onStateChanged?.invoke(RecordingState.FINALIZING)
         val session = generation
         val transcriber = streaming
-        streaming = null
         recorder.onSamples = null
         recorder.stop()
         transcriber?.finish()
@@ -279,6 +295,7 @@ class DictationManager(
             val recorderStopped = withContext(Dispatchers.IO) { recorder.awaitStopped() }
             transcriber?.completion?.await()
             if (session != generation || sessionState.current != RecordingState.FINALIZING) return@launch
+            streaming = null
             if (!recorderStopped) Log.w(TAG, "Audio recorder did not stop cleanly")
             onRecordingFinished?.invoke()
             resetState()
@@ -295,9 +312,38 @@ class DictationManager(
         Toast.makeText(context, R.string.dictation_busy, Toast.LENGTH_SHORT).show()
     }
 
-    private fun resetState() {
+    @Synchronized
+    private fun acquireSessionEngine(): Boolean {
+        if (sessionEngineUse) return false
+        sessionEngineUse = DictationEngineUse.acquire()
+        return sessionEngineUse
+    }
+
+    @Synchronized
+    private fun releaseSessionEngineAfter(transcriber: StreamingTranscriber?) {
+        if (sessionEngineReleasePending) return
+        if (transcriber == null) {
+            releaseSessionEngine()
+            return
+        }
+        sessionEngineReleasePending = true
+        transcriber.completion.invokeOnCompletion {
+            synchronized(this@DictationManager) { sessionEngineReleasePending = false }
+            releaseSessionEngine()
+        }
+    }
+
+    @Synchronized
+    private fun releaseSessionEngine() {
+        if (!sessionEngineUse) return
+        sessionEngineUse = false
+        DictationEngineUse.release()
+    }
+
+    private fun resetState(releaseEngine: Boolean = true) {
         val wasIdle = sessionState.current == RecordingState.IDLE
         sessionState.reset()
+        if (releaseEngine) releaseSessionEngine()
         if (!wasIdle) onStateChanged?.invoke(RecordingState.IDLE)
     }
 
@@ -306,8 +352,10 @@ class DictationManager(
         maxDurationJob?.cancel()
         recorder.onSamples = null
         recorder.stop()
-        streaming?.discard()
+        val transcriber = streaming
+        transcriber?.discard()
         streaming = null
+        releaseSessionEngineAfter(transcriber)
         sessionState.reset()
         scope.cancel()
     }

@@ -11,11 +11,12 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import helium314.keyboard.latin.dictation.DictationEngine
+import helium314.keyboard.latin.dictation.DictationLogTags
 import helium314.keyboard.latin.dictation.DictationStream
 import helium314.keyboard.latin.dictation.DictationStreamUpdate
 import java.io.File
 
-private const val TAG = "NemotronEngine"
+private const val TAG = DictationLogTags.ENGINE
 private const val SAMPLE_RATE = 16000
 private const val NUM_THREADS = 2
 

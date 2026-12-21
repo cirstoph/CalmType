@@ -481,7 +481,7 @@
     <string name="dictation_fillers_title">Füllwörter entfernen</string>
     <string name="dictation_fillers_summary">„euh“, „um“, „äm“… werden entfernt</string>
     <string name="dictation_replacements_label">Wortersetzungen</string>
-    <string name="dictation_replacements_hint">Pro Zeile: gehört =&gt; gewünscht (z. B. digitisse =&gt; Digitis)</string>
+    <string name="dictation_replacements_hint">Pro Zeile: gehört =&gt; gewünscht (z. B. calmtype =&gt; CalmType)</string>
     <string name="dictation_model_missing_toast">Noch kein Diktatmodell vorhanden. Lade es in den Einstellungen herunter.</string>
     <string name="dictation_model_redownload_toast">Diktatmodell-Update erforderlich. Die Einstellungen werden geöffnet.</string>
     <string name="dictation_model_card_missing_title">Diktatmodell nicht heruntergeladen</string>
@@ -489,6 +489,12 @@
     <string name="dictation_model_card_redownload_title">Diktatmodell-Update erforderlich</string>
     <string name="dictation_model_card_redownload_summary">Das vorherige Modell ist nicht kompatibel. Lade das aktuelle Modell (%1$d MB, einmalig) herunter.</string>
     <string name="dictation_model_download_size">Herunterladen (%1$d MB)</string>
+    <string name="dictation_model_download_cancel">Download abbrechen</string>
+    <string name="dictation_model_cancelling">Download wird abgebrochen…</string>
+    <string name="dictation_model_deleting">Modell wird gelöscht…</string>
+    <string name="dictation_delete_active">Beende das Diktat und warte auf seinen Abschluss, bevor du das Modell löschst.</string>
+    <string name="dictation_delete_failed">Das Modell konnte nicht gelöscht werden. Versuche es erneut.</string>
+    <string name="dictation_save_log_warning">Der Export enthält nur CalmType-Warnungen und -Fehler, nicht das separate HeliBoard-Protokoll. Prüfe die Datei vor dem Teilen.</string>
     <string name="dictation_model_later">Später</string>
     <string name="setup_step_model_title">Diktatmodell herunterladen</string>
     <string name="setup_step_model_instruction">Offline-Diktat läuft mit Nemotron 3.5 Streaming auf deinem Gerät (%1$d MB, einmaliger Download, WLAN empfohlen). Gesprochenes verlässt dein Telefon nicht.</string>

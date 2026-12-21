@@ -3,8 +3,9 @@ package helium314.keyboard.latin.dictation.nemotron
 
 import android.content.Context
 import android.util.Log
+import helium314.keyboard.latin.dictation.DictationLogTags
 
-private const val TAG = "NemotronEngineHolder"
+private const val TAG = DictationLogTags.HOLDER
 
 object NemotronEngineHolder {
     @Volatile private var engine: NemotronEngine? = null

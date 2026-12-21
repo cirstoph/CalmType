@@ -43,10 +43,27 @@ fun ModelDownloadControls(showDelete: Boolean) {
             textAlign = androidx.compose.ui.text.style.TextAlign.End,
         )
     }
-    if (state is State.Failed) {
+    if (state is State.Cancelling || state is State.Deleting) {
+        Spacer(Modifier.height(8.dp))
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        Text(
+            text = stringResource(
+                if (state is State.Cancelling) R.string.dictation_model_cancelling
+                else R.string.dictation_model_deleting
+            ),
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    if (state is State.Failed || state is State.DeleteBlocked || state is State.DeleteFailed) {
         Spacer(Modifier.height(4.dp))
         Text(
-            text = stringResource(R.string.dictation_download_failed),
+            text = stringResource(
+                when (state) {
+                    State.Failed -> R.string.dictation_download_failed
+                    State.DeleteBlocked -> R.string.dictation_delete_active
+                    else -> R.string.dictation_delete_failed
+                }
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -58,7 +75,14 @@ fun ModelDownloadControls(showDelete: Boolean) {
                 Text(stringResource(R.string.dictation_model_download_size, sizeMB))
             }
         }
-        if (showDelete && (state is State.Installed || state is State.Failed)) {
+        if (state is State.Downloading) {
+            TextButton(onClick = { NemotronDownloadManager.cancel(context) }) {
+                Text(stringResource(R.string.dictation_model_download_cancel))
+            }
+        }
+        if (showDelete && (state is State.Installed || state is State.Failed ||
+                state is State.DeleteBlocked || state is State.DeleteFailed)
+        ) {
             TextButton(onClick = { NemotronDownloadManager.delete(context) }) {
                 Text(stringResource(R.string.dictation_delete), color = MaterialTheme.colorScheme.error)
             }

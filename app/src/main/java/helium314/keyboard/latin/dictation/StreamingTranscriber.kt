@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 
-private const val TAG = "StreamingTranscriber"
+private const val TAG = DictationLogTags.TRANSCRIBER
 private const val PARTIAL_INTERVAL_MS = 250L
 private const val MAX_PENDING_AUDIO_BUFFERS = 32
 
@@ -144,11 +144,19 @@ class StreamingTranscriber(
 
     private fun runAfterTermination(task: () -> Unit) {
         Thread({
-            try {
-                executor.awaitTermination(3, TimeUnit.SECONDS)
-            } catch (_: InterruptedException) {
+            var interrupted = false
+            while (true) {
+                try {
+                    if (executor.awaitTermination(1, TimeUnit.DAYS)) break
+                } catch (_: InterruptedException) {
+                    interrupted = true
+                }
             }
-            task()
+            try {
+                task()
+            } finally {
+                if (interrupted) Thread.currentThread().interrupt()
+            }
         }, "CalmTypeDecodeCleanup").start()
     }
 

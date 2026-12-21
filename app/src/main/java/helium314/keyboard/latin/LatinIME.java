@@ -47,6 +47,7 @@ import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.common.InsetsOutlineProvider;
 import helium314.keyboard.latin.whisper.DictationEditGuard;
+import helium314.keyboard.latin.whisper.RecordingState;
 import helium314.keyboard.latin.whisper.WhisperManager;
 import helium314.keyboard.dictionarypack.DictionaryPackConstants;
 import helium314.keyboard.event.Event;
@@ -553,7 +554,7 @@ public class LatinIME extends InputMethodService implements
         mClipboardHistoryManager.onCreate();
         mHandler.onCreate();
 
-        // Initialize Whisper voice input
+        // Initialize dictation
         mWhisperManager = new WhisperManager(this);
         mWhisperManager.setOnTranscriptionResult(text -> {
             final String current = mInputLogic.mConnection.getComposingText();
@@ -604,7 +605,7 @@ public class LatinIME extends InputMethodService implements
             return Unit.INSTANCE;
         });
         mWhisperManager.setOnStateChanged(state -> {
-            if (state == WhisperManager.RecordingState.RECORDING) {
+            if (state == RecordingState.RECORDING) {
                 // a word the user was typing must not be overwritten by the dictated text
                 mInputLogic.mConnection.finishComposingText();
                 mDictationPrefix = dictationPrefix();

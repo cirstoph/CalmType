@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.whisper
 
 import android.annotation.SuppressLint
@@ -10,17 +11,19 @@ private const val TAG = "AudioRecorder"
 private const val SAMPLE_RATE = 16000
 
 class AudioRecorder {
-    private var audioRecord: AudioRecord? = null
-    private var recordingThread: Thread? = null
+    @Volatile private var audioRecord: AudioRecord? = null
+    @Volatile private var recordingThread: Thread? = null
     @Volatile private var isRecording = false
 
-    var onSamples: ((FloatArray) -> Unit)? = null
+    @Volatile var onSamples: ((FloatArray) -> Unit)? = null
 
     val isActive: Boolean get() = isRecording
 
     @SuppressLint("MissingPermission")
+    @Synchronized
     fun start(): Boolean {
         if (isRecording) return true
+        if (recordingThread?.isAlive == true) return false
         forceCleanup()
 
         val minBufferSize = AudioRecord.getMinBufferSize(
@@ -66,60 +69,87 @@ class AudioRecorder {
             return false
         }
 
+        val thread = Thread({ recordLoop(recorder, bufferSize) }, "CalmTypeAudioRecorder")
         audioRecord = recorder
+        recordingThread = thread
         isRecording = true
-        recordingThread = Thread({
-            val buffer = ShortArray(bufferSize / 2)
+        thread.start()
+        return true
+    }
+
+    private fun recordLoop(recorder: AudioRecord, bufferSize: Int) {
+        val buffer = ShortArray(bufferSize / 2)
+        try {
             Log.d(TAG, "Recording started")
             while (isRecording) {
                 val read = recorder.read(buffer, 0, buffer.size)
-                if (read > 0) onSamples?.invoke(shortToFloat(buffer, read))
+                if (read > 0) {
+                    onSamples?.invoke(shortToFloat(buffer, read))
+                } else if (read < 0) {
+                    Log.w(TAG, "AudioRecord read failed: $read")
+                    break
+                }
             }
-            try {
-                recorder.stop()
-            } catch (e: Exception) {
-                Log.w(TAG, "Error stopping AudioRecord", e)
-            }
+        } catch (e: Exception) {
+            if (isRecording) Log.w(TAG, "AudioRecord read failed", e)
+        } finally {
             try {
                 recorder.release()
             } catch (e: Exception) {
                 Log.w(TAG, "Error releasing AudioRecord", e)
             }
+            if (audioRecord === recorder) audioRecord = null
+            if (recordingThread === Thread.currentThread()) recordingThread = null
+            isRecording = false
             Log.d(TAG, "Recording stopped")
-        }, "CalmTypeAudioRecorder")
-        recordingThread?.start()
-        return true
+        }
     }
 
     fun stop() {
         isRecording = false
-        recordingThread?.join(3000)
-        if (recordingThread?.isAlive == true) {
-            Log.w(TAG, "Recording thread still alive after join timeout, forcing cleanup")
-            forceCleanup()
+        val recorder = audioRecord ?: return
+        try {
+            recorder.stop()
+        } catch (e: Exception) {
+            Log.w(TAG, "Error stopping AudioRecord", e)
         }
-        recordingThread = null
-        audioRecord = null
     }
 
+    fun awaitStopped(): Boolean {
+        val thread = recordingThread ?: return true
+        if (thread === Thread.currentThread()) return !thread.isAlive
+        thread.join(3000)
+        if (thread.isAlive) {
+            Log.w(TAG, "Recording thread still alive after wait timeout, forcing cleanup")
+            forceCleanup()
+            thread.interrupt()
+            thread.join(500)
+        }
+        return !thread.isAlive
+    }
+
+    @Synchronized
     private fun forceCleanup() {
-        try {
-            audioRecord?.stop()
-        } catch (e: Exception) {
-            Log.w(TAG, "Error force-stopping AudioRecord", e)
-        }
-        try {
-            audioRecord?.release()
-        } catch (e: Exception) {
-            Log.w(TAG, "Error force-releasing AudioRecord", e)
-        }
+        val recorder = audioRecord
         audioRecord = null
-        if (recordingThread?.isAlive == true) {
-            Log.w(TAG, "Force-interrupting lingering recording thread")
-            recordingThread?.interrupt()
-            recordingThread?.join(500)
+        if (recorder != null) {
+            try {
+                recorder.stop()
+            } catch (e: Exception) {
+                Log.w(TAG, "Error force-stopping AudioRecord", e)
+            }
+            try {
+                recorder.release()
+            } catch (e: Exception) {
+                Log.w(TAG, "Error force-releasing AudioRecord", e)
+            }
         }
-        recordingThread = null
+        val thread = recordingThread
+        if (thread?.isAlive == true && thread !== Thread.currentThread()) {
+            thread.interrupt()
+        } else if (thread?.isAlive != true) {
+            recordingThread = null
+        }
     }
 
     private fun shortToFloat(data: ShortArray, count: Int = data.size): FloatArray =

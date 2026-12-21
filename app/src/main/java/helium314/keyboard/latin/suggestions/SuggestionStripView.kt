@@ -503,9 +503,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
     }
 
-    private var dictationState = helium314.keyboard.latin.whisper.WhisperManager.RecordingState.IDLE
+    private var dictationState = helium314.keyboard.latin.whisper.RecordingState.IDLE
     private var dictationModelReady = false
-    private var dictationIndicatorApplied = false
 
     fun updateVoiceKey() {
         val show = Settings.getValues().mShowsVoiceInputKey
@@ -514,7 +513,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         updateDictationIndicator()
     }
 
-    fun updateWhisperState(state: helium314.keyboard.latin.whisper.WhisperManager.RecordingState) {
+    fun updateWhisperState(state: helium314.keyboard.latin.whisper.RecordingState) {
         dictationState = state
         updateDictationIndicator()
     }
@@ -529,25 +528,22 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             toolbar.findViewWithTag<View>(ToolbarKey.VOICE),
             pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE),
         )
-        val recording = dictationState == helium314.keyboard.latin.whisper.WhisperManager.RecordingState.RECORDING
-        val transcribing = dictationState == helium314.keyboard.latin.whisper.WhisperManager.RecordingState.TRANSCRIBING
+        val recording = dictationState == helium314.keyboard.latin.whisper.RecordingState.RECORDING
+        val finalizing = dictationState == helium314.keyboard.latin.whisper.RecordingState.FINALIZING
+        val loading = dictationState == helium314.keyboard.latin.whisper.RecordingState.LOADING
         val (fill, stroke, label) = when {
             recording -> Triple("#FFD32F2F", "#FFD32F2F", R.string.dictation_mic_recording)
-            transcribing -> Triple("#33F9A825", "#FFF9A825", R.string.dictation_mic_processing)
+            finalizing -> Triple("#FFD32F2F", "#FFD32F2F", R.string.dictation_mic_processing)
+            loading -> Triple("#33FBC02D", "#FFFBC02D", R.string.dictation_mic_loading)
             dictationModelReady -> Triple("#332E7D32", "#FF2E7D32", R.string.dictation_mic_ready)
-            else -> Triple(null, null, R.string.dictation_mic_not_ready)
+            else -> Triple("#33FBC02D", "#FFFBC02D", R.string.dictation_mic_not_ready)
         }
         voiceKeys.forEach { key ->
-            if (fill == null || stroke == null) {
-                if (dictationIndicatorApplied) key.background = null
-            } else {
-                key.background = DictationIndicatorDrawable(
-                    Color.parseColor(fill),
-                    Color.parseColor(stroke),
-                    2.dpToPx(resources).toFloat(),
-                )
-                dictationIndicatorApplied = true
-            }
+            key.background = DictationIndicatorDrawable(
+                Color.parseColor(fill),
+                Color.parseColor(stroke),
+                2.dpToPx(resources).toFloat(),
+            )
             key.contentDescription = context.getString(label)
         }
     }

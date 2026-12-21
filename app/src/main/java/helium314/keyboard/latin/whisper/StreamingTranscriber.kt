@@ -3,12 +3,21 @@ package helium314.keyboard.latin.whisper
 
 import android.util.Log
 import com.k2fsa.sherpa.onnx.OnlineStream
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 
 private const val TAG = "StreamingTranscriber"
 private const val PARTIAL_INTERVAL_MS = 250L
+private const val MAX_PENDING_AUDIO_BUFFERS = 32
+
+enum class StreamingError {
+    DECODE,
+    OVERLOAD,
+}
 
 class StreamingTranscriber(
     private val client: NemotronClient,
@@ -17,24 +26,37 @@ class StreamingTranscriber(
     postProcess: (String) -> String,
     private val onSegment: (String, String) -> Unit,
     private val onPartial: (String) -> Unit,
+    private val onError: (StreamingError) -> Unit,
 ) {
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "CalmTypeDecode") }
+    private val executor = ThreadPoolExecutor(
+        1,
+        1,
+        0L,
+        TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(MAX_PENDING_AUDIO_BUFFERS),
+        { runnable -> Thread(runnable, "CalmTypeDecode") },
+        ThreadPoolExecutor.AbortPolicy(),
+    )
     private val transcript = StreamingTranscriptState(language, postProcess)
+    private val completionSignal = CompletableDeferred<Unit>()
     private var stream: OnlineStream? = null
     private var lastPartialAt = 0L
     private var lastPartialText = ""
     @Volatile private var finished = false
     @Volatile private var discarded = false
+    @Volatile private var failed = false
+
+    val completion: Deferred<Unit> get() = completionSignal
 
     @Synchronized
     fun feed(samples: FloatArray) {
-        if (samples.isEmpty() || finished || discarded) return
-        submit {
-            if (discarded) return@submit
+        if (samples.isEmpty() || finished || discarded || failed) return
+        val accepted = submit {
+            if (discarded || failed) return@submit
             try {
                 val current = stream ?: client.createStream(language).also { stream = it }
                 val update = client.acceptWaveform(current, samples)
-                if (discarded) return@submit
+                if (discarded || failed) return@submit
                 if (update.isEndpoint) {
                     try {
                         commit(update.text)
@@ -48,7 +70,15 @@ class StreamingTranscriber(
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Stream decode failed", e)
+                if (!failed) {
+                    failed = true
+                    onError(StreamingError.DECODE)
+                }
             }
+        }
+        if (!accepted && !finished && !discarded && !failed) {
+            failed = true
+            onError(StreamingError.OVERLOAD)
         }
     }
 
@@ -66,35 +96,45 @@ class StreamingTranscriber(
         onSegment(segment.fullText, segment.delta)
     }
 
-    fun finish(onComplete: () -> Unit) {
+    fun finish() {
         synchronized(this) {
             if (finished) return
             finished = true
-            submit {
+            val accepted = submit {
                 try {
-                    if (!discarded) {
+                    if (!discarded && !failed) {
                         val current = stream
                         if (current != null) {
                             val rawText = client.finish(current)
-                            if (!discarded) commit(rawText)
+                            if (!discarded && !failed) commit(rawText)
                         }
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed to finish stream", e)
+                    if (!failed) {
+                        failed = true
+                        onError(StreamingError.DECODE)
+                    }
                 } finally {
                     closeStream()
-                    if (!discarded) onComplete()
+                    completionSignal.complete(Unit)
                 }
             }
+            if (!accepted) completionSignal.complete(Unit)
         }
         executor.shutdown()
     }
 
     fun discard() {
         synchronized(this) {
+            if (discarded) return
             discarded = true
             finished = true
-            submit { closeStream() }
+            val accepted = submit {
+                closeStream()
+                completionSignal.complete(Unit)
+            }
+            if (!accepted) completionSignal.complete(Unit)
         }
         executor.shutdown()
     }
@@ -109,11 +149,13 @@ class StreamingTranscriber(
         }
     }
 
-    private fun submit(task: () -> Unit) {
-        if (executor.isShutdown) return
-        try {
+    private fun submit(task: () -> Unit): Boolean {
+        if (executor.isShutdown) return false
+        return try {
             executor.execute(task)
+            true
         } catch (_: RejectedExecutionException) {
+            false
         }
     }
 }

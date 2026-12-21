@@ -11,11 +11,11 @@ CalmType is a focused HeliBoard keyboard with private, on-device dictation. Nemo
 
 Provisional text appears at the cursor while speaking. You can type between phrases; CalmType protects your edits and resumes at the cursor. Interrupted model downloads resume automatically. Recording stops after three minutes.
 
-**Mic indicator:** green = ready, red = listening, amber = finishing the current stream, neutral = model unavailable.
+**Mic indicator:** yellow = model unavailable or loading, green = ready, red = listening or finishing the current stream.
 
 ## Privacy
 
-Audio and transcription stay on the device. `INTERNET` is used only for the pinned Hugging Face model download. Diagnostic logs contain durations and sizes, never dictated text. Manual backups and exported logs can contain personal data; review them before sharing.
+Audio and transcription stay on the device. `INTERNET` is used only for the pinned Hugging Face model download. CalmType does not intentionally log dictated text. Manual backups and exported logs can contain personal data; review them before sharing.
 
 ## Build and test
 

@@ -1091,7 +1091,9 @@ New dictionary:
     <string name="dictation_mic_mode_hold">Hold</string>
     <string name="dictation_mic_mode_toggle">Tap</string>
     <string name="dictation_max_duration_reached">Recording stopped after 3 minutes</string>
-    <string name="dictation_busy">Please wait for the current transcription to finish</string>
+    <string name="dictation_busy">Please wait for the current dictation operation to finish</string>
+    <string name="dictation_decoder_overloaded">Dictation stopped because the decoder could not keep up</string>
+    <string name="dictation_decode_failed">Dictation stopped because decoding failed</string>
     <string name="dictation_microphone_permission">Microphone permission is required for dictation</string>
     <string name="dictation_microphone_unavailable">Microphone unavailable</string>
     <string name="dictation_model_load_failed">Could not load the dictation model. Try downloading it again.</string>
@@ -1099,7 +1101,8 @@ New dictionary:
     <string name="dictation_model_description">On-device · 40 language locales · German supported · no audio leaves your phone</string>
     <string name="dictation_mic_ready">Dictation ready</string>
     <string name="dictation_mic_recording">Listening and transcribing</string>
-    <string name="dictation_mic_processing">Transcribing</string>
+    <string name="dictation_mic_processing">Finishing dictation</string>
+    <string name="dictation_mic_loading">Loading dictation model</string>
     <string name="dictation_mic_not_ready">Dictation model not loaded</string>
     <string name="dictation_live_text_title">Live text while speaking</string>
     <string name="dictation_live_text_summary">Continuously shows provisional text at the cursor while you speak. Stopping keeps the visible text and starts no additional recognition pass.</string>

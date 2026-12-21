@@ -455,7 +455,9 @@
     <string name="dictation_mic_mode_hold">Halten</string>
     <string name="dictation_mic_mode_toggle">Tippen</string>
     <string name="dictation_max_duration_reached">Aufnahme nach 3 Minuten gestoppt</string>
-    <string name="dictation_busy">Bitte warte, bis die aktuelle Transkription abgeschlossen ist</string>
+    <string name="dictation_busy">Bitte warte, bis der aktuelle Diktatvorgang abgeschlossen ist</string>
+    <string name="dictation_decoder_overloaded">Diktat gestoppt, weil die Erkennung nicht nachkam</string>
+    <string name="dictation_decode_failed">Diktat wegen eines Erkennungsfehlers gestoppt</string>
     <string name="dictation_microphone_permission">Für das Diktieren wird die Mikrofonberechtigung benötigt</string>
     <string name="dictation_microphone_unavailable">Mikrofon nicht verfügbar</string>
     <string name="dictation_model_load_failed">Das Diktatmodell konnte nicht geladen werden. Lade es erneut herunter.</string>
@@ -463,7 +465,8 @@
     <string name="dictation_model_description">Auf dem Gerät · 40 Sprachvarianten · Deutsch unterstützt · keine Audioübertragung</string>
     <string name="dictation_mic_ready">Diktat bereit</string>
     <string name="dictation_mic_recording">Zuhören und transkribieren</string>
-    <string name="dictation_mic_processing">Transkribieren</string>
+    <string name="dictation_mic_processing">Diktat wird abgeschlossen</string>
+    <string name="dictation_mic_loading">Diktatmodell wird geladen</string>
     <string name="dictation_mic_not_ready">Diktatmodell nicht geladen</string>
     <string name="dictation_live_text_title">Live-Text während des Sprechens</string>
     <string name="dictation_live_text_summary">Zeigt während des Sprechens vorläufigen Text am Cursor. Beim Stoppen bleibt der sichtbare Text erhalten; es wird keine zusätzliche Erkennung gestartet.</string>

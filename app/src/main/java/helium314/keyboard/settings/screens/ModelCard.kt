@@ -28,7 +28,7 @@ import helium314.keyboard.latin.dictation.nemotron.NemotronDownloadManager.State
 
 /** Progress, error and buttons of the local model download, shared by every screen that offers it. */
 @Composable
-fun ModelDownloadControls(showDelete: Boolean) {
+fun ModelDownloadControls(showDelete: Boolean, trailingAction: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
     val state = NemotronDownloadManager.state
     val sizeMB = NemotronDownloadManager.sizeMB(context).toInt()
@@ -87,6 +87,7 @@ fun ModelDownloadControls(showDelete: Boolean) {
                 Text(stringResource(R.string.dictation_delete), color = MaterialTheme.colorScheme.error)
             }
         }
+        trailingAction?.invoke()
     }
 }
 

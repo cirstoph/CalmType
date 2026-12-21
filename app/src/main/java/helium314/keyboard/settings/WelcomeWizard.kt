@@ -129,6 +129,7 @@ fun WelcomeWizard(
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Column(modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)) {
                 if (step > 0) {
@@ -206,9 +207,10 @@ fun WelcomeWizard(
                             NemotronDownloadManager.sizeMB(ctx).toInt(),
                         ),
                     ) {
-                        ModelDownloadControls(showDelete = false)
-                        TextButton(onClick = { step = LAST_SETUP_STEP }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.dictation_model_later))
+                        ModelDownloadControls(showDelete = false) {
+                            TextButton(onClick = { step = LAST_SETUP_STEP }) {
+                                Text(stringResource(R.string.dictation_model_later))
+                            }
                         }
                     }
                     else -> SetupPage(

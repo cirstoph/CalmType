@@ -108,3 +108,31 @@ CI debug APKs 1.0.4 and 1.0.5 were verified to have different signing-certificat
 ### Consequences
 
 Version 1.0.6 / versionCode 10006 contains these corrections. A throwaway local keystore verified the signed Gradle path with `apksigner` v1/v2 and was deleted; a normal build without secrets produced an unsigned APK as a local build check only. CI no longer publishes that non-installable artifact: without secrets it uploads only the debug APK, and with complete secrets it uploads the signed release. Launcher generation is deterministic, CI rejects stale PNGs, and rounded legacy silhouettes avoid filled-square lint warnings. The repository owner must create and maintain `CALMTYPE_KEYSTORE_BASE64`, `CALMTYPE_KEYSTORE_PASSWORD`, `CALMTYPE_KEY_ALIAS`, and `CALMTYPE_KEY_PASSWORD` as Actions secrets; no private key is requested or stored in the repository. Actual launcher appearance, onboarding layout, and installation of a newer signed release over an older one still require device verification.
+
+## 2026-12-22: WhisperBoard installation coexistence
+
+### Context
+
+The signed 1.0.6 release still showed “App not installed” when WhisperBoard was installed. Although the applications now have different package names, both declared the gesture file provider authority `helium314.keyboard.provider`. Android provider authorities are global across installed packages, so this shared authority can make package installation fail with a conflicting provider.
+
+### Decision
+
+Declare the gesture provider as `${applicationId}.provider` and use `BuildConfig.APPLICATION_ID + ".provider"` when creating share URIs. Remove the shared authority string resource. Release therefore uses `app.calmtype.keyboard.provider`, while debug uses `app.calmtype.keyboard.debug.provider`; WhisperBoard retains its own authority. Version 1.0.7 / versionCode 10007 provides the fix as an update with the same release signing key.
+
+### Consequences
+
+A unit test covers the runtime authority and CI checks the merged release and debug manifests for the expected package-specific values and the absence of the legacy collision. This removes the demonstrated installation conflict without changing the signing key or requiring another Base64 setup. Actual installation alongside WhisperBoard and gesture-data sharing still require physical-device verification.
+
+## 2026-12-22: Dictation language menu and launcher cleanup
+
+### Context
+
+The dictation settings offered only Auto, DE, EN, FR, and NL even though the model documentation lists 40 locales. Only 32 are transcription-ready or broad-coverage out of the box; 8 are adaptation-ready and require fine-tuning. Users also asked for a keyboard-language option, clarification of system-language behavior and live text, and removal of the decorative launcher dot.
+
+### Decision
+
+Replace the segmented language buttons with a dropdown containing Auto, the current keyboard language, and all 40 locales. Show the 8 adaptation-ready locales but disable them rather than presenting them as ready. Resolve the actual keyboard subtype at recording start, preserve legacy DE/EN/FR/NL preferences, use region-aware defaults, and fall back to Auto for unavailable languages. Normalize full locales to their base language for cleanup and spoken-punctuation rules. UI text continues to follow the Android system locale; German QWERTZ and German dictation remain independent defaults. Live text remains the provisional-display option for the complete Nemotron speech-to-text engine, not a separate recognition mode. Remove the decorative dot only from launcher vectors and generated PNGs; retain the functional keyboard status dot.
+
+### Consequences
+
+Unit tests cover catalog size and support tiers, legacy preferences, region matching, fallback behavior, and full-locale cleanup rules. CI checks launcher reproducibility and package-specific provider authorities. Dropdown behavior, keyboard-language switching, live text, and installation alongside WhisperBoard still require physical-device verification.

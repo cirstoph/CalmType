@@ -1,0 +1,1 @@
+Installationskonflikt mit WhisperBoard behoben, Sprach-Dropdown mit allen Modellsprachen und Tastatursprachoption ergänzt und den dekorativen Punkt aus dem App-Icon entfernt.

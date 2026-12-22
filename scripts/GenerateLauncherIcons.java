@@ -20,7 +20,6 @@ import javax.imageio.ImageIO;
 public class GenerateLauncherIcons {
     private static final Color BACKGROUND_START = new Color(0x10, 0x2A, 0x2A);
     private static final Color BACKGROUND_END = new Color(0x1F, 0x4D, 0x4D);
-    private static final Color STATUS = new Color(0x8B, 0xE9, 0xC0);
 
     public static void main(String[] args) throws Exception {
         System.setProperty("java.awt.headless", "true");
@@ -96,8 +95,6 @@ public class GenerateLauncherIcons {
                 graphics.fill(new Rectangle2D.Double(x, y, 7, 7));
             }
         }
-        graphics.setColor(STATUS);
-        graphics.fill(new Ellipse2D.Double(67, 21, 20, 20));
     }
 
     private static void drawShape(Graphics2D graphics, Color color, float width, Shape shape) {

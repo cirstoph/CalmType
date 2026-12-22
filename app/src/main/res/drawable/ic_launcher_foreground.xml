@@ -38,7 +38,4 @@
   <path
       android:pathData="M68,46h7v7h-7z M78,46h7v7h-7z M68,58h7v7h-7z M78,58h7v7h-7z"
       android:fillColor="#BBFFFFFF"/>
-  <path
-      android:pathData="M77,21c5.5,0 10,4.5 10,10s-4.5,10 -10,10 -10,-4.5 -10,-10 4.5,-10 10,-10z"
-      android:fillColor="#FF8BE9C0"/>
 </vector>

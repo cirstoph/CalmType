@@ -6,7 +6,7 @@ CalmType is a focused HeliBoard keyboard with private, on-device dictation. Nemo
 
 ## Setup
 
-1. For normal use, install a **`CalmType-release-signed`** artifact from a trusted **CalmType CI** run. `CalmType-debug` is for testing only and is not update-compatible.
+1. For normal use, download the latest signed APK and its SHA-256 file from **[GitHub Releases](https://github.com/cirstoph/CalmType/releases/latest)**, then open the APK to install it. CI artifacts are for testing; `CalmType-debug` is not update-compatible with public releases.
 2. Enable **CalmType** in Android’s keyboard settings and select it as the current keyboard.
 3. Follow the onboarding to choose language and layout, an optional second language for multilingual suggestions, microphone access, and the **Nemotron 3.5 Streaming** download (about 682 MB, once; Wi-Fi recommended). You can skip the download and use **Settings → Dictation** later. Dictation language is configured separately.
 4. Tap the mic to start or stop dictation, or hold it while speaking.
@@ -21,7 +21,9 @@ UI text follows the Android system language. The initial German QWERTZ keyboard 
 
 ## Updates
 
-Android updates require the same `applicationId`, the same signing certificate, and a higher `versionCode`. Always use a release APK signed with the same upload key; CI debug keys change between runners. Android cannot install unsigned APKs, so CI publishes release artifacts only when signing is configured. Switching between `.debug` and release or changing keys requires a one-time uninstall, so back up first. Opening a newer signed APK offers the update; automatic update checks are not included.
+Public releases are published on **[GitHub Releases](https://github.com/cirstoph/CalmType/releases)**. Watch the repository for new releases; automatic update checks are not included. CI artifacts are temporary build outputs, not the public release channel, and CalmType is not currently distributed through F-Droid.
+
+Android updates require the same `applicationId`, the same signing certificate, and a higher `versionCode`. Always install a public release APK signed with the same upload key as your existing installation. Android cannot install unsigned APKs. Switching between `.debug` and release or changing keys requires a one-time uninstall, so back up first. Opening a newer signed APK offers the update.
 
 ## Privacy
 
@@ -35,7 +37,7 @@ Requirements: JDK 21, Android SDK 35, NDK `28.0.13004108`.
 ./gradlew testRunTestsUnitTest lintDebug assembleDebug assembleRelease --stacktrace
 ```
 
-APKs are written to `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/`. CI runs the same command and uploads `CalmType-debug`; it uploads `CalmType-release-signed` only when all signing secrets are configured. An unsigned local release APK is a build output only and cannot be installed.
+APKs are written to `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/`. CI runs the same command and uploads `CalmType-debug` for testing; it uploads `CalmType-release-signed` only when all signing secrets are configured. These workflow artifacts are temporary and are not the public release channel. An unsigned local release APK is a build output only and cannot be installed.
 
 ## Contributing
 

@@ -1,6 +1,6 @@
 # CalmType decision log
 
-This log records product and engineering decisions that are not obvious from the code. User-facing instructions stay in `README.md`; contributor and agent rules stay in `CONTRIBUTING.md` and `CLAUDE.md`.
+This log records product and engineering decisions that are not obvious from the code. User-facing instructions stay in `README.md`; contributor and agent rules stay in `CONTRIBUTING.md` and `AGENTS.md`.
 
 ## 2026-12-21: Dictation lifecycle and indicator states
 

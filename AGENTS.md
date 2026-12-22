@@ -1,4 +1,4 @@
-# CalmType agent guide
+# CalmType repository guide
 
 ## Product scope
 
@@ -38,9 +38,9 @@ Use JDK 21, Android SDK 35, and NDK `28.0.13004108`:
 ./gradlew :app:testRunTestsUnitTest --tests "helium314.keyboard.latin.dictation.*"
 ```
 
-CI (`.github/workflows/build.yml`) runs the full command and uploads `CalmType-debug`.
+CI (`.github/workflows/build.yml`) runs the full command and uploads `CalmType-debug`. It uploads `CalmType-release-signed` only when all four signing secrets are configured.
 
-## Rules
+## Repository guidelines
 
 - Never log dictated text or secrets.
 - Preserve GPL, upstream attribution, and model licenses.
@@ -48,7 +48,12 @@ CI (`.github/workflows/build.yml`) runs the full command and uploads `CalmType-d
 - Keep generic dictation code model-neutral. Put engine-specific code in `dictation/nemotron/` and test the generic boundary with fake engines.
 - Keep legacy preference literals only in the idempotent migration and its tests; legacy log names may also appear in backup exclusions. Update both backup-rule files when the model directory changes.
 - Stage exact task paths only and review the diff before committing.
-- The sandbox commit signer must authorize `cirstoph/CalmType`; do not bypass a signing rejection.
 - Record device verification in the PR with APK/commit, phone/Android version, observed behavior, and remaining issues. Never claim untested device behavior passed.
 - Record architectural and product rationale in `DECISIONS.md`; do not move reasoning or status narratives into README.
 - Regenerate legacy launcher PNGs with `java scripts/GenerateLauncherIcons.java` after editing the launcher vector. CI signs releases only with all four `CALMTYPE_*` secrets; never request or print their values.
+
+## AI assistance
+
+- Mistral 5 Flash: implementation and repository changes.
+- DeepSeek 4.1: code reviews.
+- GLM 5.3: code reviews.

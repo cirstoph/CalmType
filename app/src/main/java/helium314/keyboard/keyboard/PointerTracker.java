@@ -961,6 +961,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 final int stepsX = dX / sPointerStep;
                 final int stepsY = dY / sPointerStep;
                 if (stepsX != 0 && abs(dX) >= abs(dY)) {
+                    if (mInVerticalSwipe) return;
                     if (!mInHorizontalSwipe) {
                         sTimerProxy.cancelKeyTimersOf(this);
                         mInHorizontalSwipe = true;
@@ -970,11 +971,15 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                         mStartX += stepsX * sPointerStep;
                     }
                 } else if (stepsY != 0) {
+                    if (mInHorizontalSwipe) return;
                     if (!mInVerticalSwipe) {
                         sTimerProxy.cancelKeyTimersOf(this);
                         mInVerticalSwipe = true;
-                    }
+                    } else if (oneShotSwipe(sv.mSpaceSwipeVertical)) return;
                     mSpaceSelectionMoved = true;
+                    if (sListener.onVerticalSpaceSwipe(stepsY)) {
+                        mStartY += stepsY * sPointerStep;
+                    }
                 }
                 return;
             }

@@ -612,7 +612,6 @@ object AppUpgrade {
             prefs.edit {
                 putString(Settings.PREF_ENABLED_SUBTYPES, enabledSubtypes.sorted().joinToString(Separators.SETS))
                 putString(Settings.PREF_SELECTED_SUBTYPE, Defaults.CALMTYPE_DEFAULT_SUBTYPE)
-                putBoolean(Settings.PREF_VIBRATE_ON, true)
             }
             addPinnedKey(prefs, ToolbarKey.VOICE)
             SubtypeSettings.reloadEnabledSubtypes(context)

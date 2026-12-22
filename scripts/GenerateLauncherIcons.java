@@ -1,14 +1,11 @@
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.Ellipse2D;
-import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
-import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,8 +15,8 @@ import java.util.Map;
 import javax.imageio.ImageIO;
 
 public class GenerateLauncherIcons {
-    private static final Color BACKGROUND_START = new Color(0x10, 0x2A, 0x2A);
-    private static final Color BACKGROUND_END = new Color(0x1F, 0x4D, 0x4D);
+    private static final Color BACKGROUND = new Color(0xD5, 0xE8, 0xE8);
+    private static final Color FOREGROUND = new Color(0x31, 0x59, 0x5B);
 
     public static void main(String[] args) throws Exception {
         System.setProperty("java.awt.headless", "true");
@@ -53,9 +50,9 @@ public class GenerateLauncherIcons {
             if (round) {
                 graphics.setClip(new Ellipse2D.Double(0, 0, 108, 108));
             } else {
-                graphics.setClip(new RoundRectangle2D.Double(0, 0, 108, 108, 24, 24));
+                graphics.setClip(new RoundRectangle2D.Double(0, 0, 108, 108, 56, 56));
             }
-            graphics.setPaint(new GradientPaint(0f, 0f, BACKGROUND_START, 108f, 108f, BACKGROUND_END));
+            graphics.setColor(BACKGROUND);
             graphics.fillRect(0, 0, 108, 108);
             drawForeground(graphics);
         } finally {
@@ -65,35 +62,28 @@ public class GenerateLauncherIcons {
     }
 
     private static void drawForeground(Graphics2D graphics) {
-        graphics.setColor(Color.WHITE);
-        graphics.fill(new RoundRectangle2D.Double(46, 28, 16, 34, 16, 16));
-        Path2D.Double micArc = new Path2D.Double();
-        micArc.moveTo(38, 50);
-        micArc.lineTo(38, 54);
-        micArc.curveTo(38, 62.8, 45.2, 70, 54, 70);
-        micArc.curveTo(62.8, 70, 70, 62.8, 70, 54);
-        micArc.lineTo(70, 50);
-        drawShape(graphics, Color.WHITE, 3f, micArc);
-        drawShape(graphics, Color.WHITE, 3f, new Line2D.Double(54, 70, 54, 78));
-        drawShape(graphics, Color.WHITE, 3f, new Line2D.Double(46, 78, 62, 78));
+        Path2D.Double wave = new Path2D.Double();
+        wave.moveTo(25, 36);
+        wave.lineTo(33, 36);
+        wave.curveTo(43, 36, 43, 22, 51, 22);
+        wave.curveTo(59, 22, 62, 50, 71, 50);
+        wave.curveTo(80, 50, 78, 36, 83, 36);
+        drawShape(graphics, FOREGROUND, 7f, wave);
 
-        Path2D.Double smallWave = new Path2D.Double();
-        smallWave.moveTo(36, 40);
-        smallWave.curveTo(33.5, 42.5, 32, 46, 32, 50);
-        smallWave.curveTo(32, 53.5, 33.5, 57.5, 36, 60);
-        drawShape(graphics, new Color(255, 255, 255, 187), 2.5f, smallWave);
-
-        Path2D.Double mediumWave = new Path2D.Double();
-        mediumWave.moveTo(30, 34);
-        mediumWave.curveTo(26, 38, 23.5, 43.5, 23.5, 50);
-        mediumWave.curveTo(23.5, 56.5, 26, 62, 30, 66);
-        drawShape(graphics, new Color(255, 255, 255, 136), 2.5f, mediumWave);
-
-        graphics.setColor(new Color(255, 255, 255, 187));
-        for (double x : new double[]{68, 78}) {
-            for (double y : new double[]{46, 58}) {
-                graphics.fill(new Rectangle2D.Double(x, y, 7, 7));
-            }
+        graphics.setColor(FOREGROUND);
+        double[][] rectangles = {
+            {24, 61, 12, 12},
+            {40, 61, 12, 12},
+            {56, 61, 12, 12},
+            {72, 61, 12, 12},
+            {24, 78, 12, 12},
+            {40, 78, 28, 12},
+            {72, 78, 12, 12},
+        };
+        for (double[] rectangle : rectangles) {
+            graphics.fill(new RoundRectangle2D.Double(
+                rectangle[0], rectangle[1], rectangle[2], rectangle[3], 8, 8
+            ));
         }
     }
 

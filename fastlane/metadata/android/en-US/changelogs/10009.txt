@@ -1,0 +1,1 @@
+Added the new CalmType logo to onboarding, About, and launcher icons. In-app colors follow Material dynamic color, supported launchers can use Android 13+ themed icons, and legacy icons remain static fallbacks. Added contribution and minimal-fork guidance.

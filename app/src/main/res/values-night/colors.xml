@@ -17,4 +17,6 @@
     <color name="setup_text_action">#FFFFFFFF</color>
     <color name="action_bar_color">#FF212121</color>
     <color name="navigation_bar_color">#FF303030</color>
+    <color name="calmtype_logo_background">#102A2A</color>
+    <color name="calmtype_logo_foreground">#D5E8E8</color>
 </resources>

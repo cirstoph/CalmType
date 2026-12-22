@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 108 108"
+     role="img"
+     aria-labelledby="calmtype-logo-title">
+  <title id="calmtype-logo-title">CalmType</title>
+  <defs>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --calmtype-logo-background: #D5E8E8;
+        --calmtype-logo-foreground: #31595B;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --calmtype-logo-background: #102A2A;
+          --calmtype-logo-foreground: #D5E8E8;
+        }
+      }
+      .background { fill: var(--calmtype-logo-background, #D5E8E8); }
+      .foreground { fill: var(--calmtype-logo-foreground, #31595B); }
+      .wave {
+        fill: none;
+        stroke: var(--calmtype-logo-foreground, #31595B);
+        stroke-width: 7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+    </style>
+  </defs>
+
+  <rect class="background" width="108" height="108" rx="28"
+        fill="#D5E8E8"/>
+
+  <path class="wave"
+        d="M25 36 H33
+           C43 36 43 22 51 22
+           S62 50 71 50
+           S78 36 83 36"
+        fill="none"
+        stroke="#31595B"
+        stroke-width="7"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+
+  <g class="foreground" fill="#31595B">
+    <rect x="24" y="61" width="12" height="12" rx="4"/>
+    <rect x="40" y="61" width="12" height="12" rx="4"/>
+    <rect x="56" y="61" width="12" height="12" rx="4"/>
+    <rect x="72" y="61" width="12" height="12" rx="4"/>
+
+    <rect x="24" y="78" width="12" height="12" rx="4"/>
+    <rect x="40" y="78" width="28" height="12" rx="4"/>
+    <rect x="72" y="78" width="12" height="12" rx="4"/>
+  </g>
+</svg>

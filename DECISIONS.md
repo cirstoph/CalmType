@@ -258,3 +258,24 @@ The dummy keyboard subtype remains in `method_dummy.xml`; legacy Whisper literal
 ### Final verification
 
 All 239 unit tests pass. An initial combined run exposed order-dependent `DictationEngineUse` failures, so the engine-use and manager tests now reset that process-wide singleton before and after each test while retaining their acquire/release assertions. A later combined run passed all tests but the Gradle daemon was killed during lint; the kernel confirmed a cgroup OOM, and the leftover Kotlin daemon was stopped. `lintDebug` then passed separately with 0 errors, 107 existing warnings, 1 hint, and no `IconLauncherShape` entries. `assembleDebug` and `assembleRelease` passed separately with a 1536 MB Gradle heap and in-process Kotlin. The extracted provider workflow step passes against both 1.0.8 APKs; workflow YAML, `scripts/release.sh` syntax, and `git diff --check` also pass. The local 1.0.8 release is unsigned because no signing secrets are configured; no signed 1.0.8 artifact is claimed.
+
+## 2026-12-22: System-color identity and community guardrails
+
+### Context
+
+CalmType needs a consistent identity in onboarding, About, store presentation, and launcher icons without giving up Material dynamic colors. Community growth also must not turn the focused HeliBoard fork into an unrelated general-purpose keyboard.
+
+### Decision
+
+- Use the supplied waveform-and-squares design as the CalmType logo. Compose presentation uses `MaterialTheme.colorScheme.primaryContainer` and `onPrimaryContainer`.
+- Adaptive launcher resources have light/dark fallbacks and Android 12+ system-accent overrides. Android 13+ launchers can use the existing monochrome adaptive-icon layer for system-themed icons. Legacy PNGs remain static fallbacks because bitmaps cannot follow system colors.
+- Significant contributions require prior scope discussion, focused pull requests, tests, and device verification where applicable. Upstream files change only for integration, unrelated upgrades and redesigns are rejected, and exceptions belong in this log. GitHub branch protection must enforce pull requests, successful CI, and owner review.
+- Main F-Droid inclusion remains blocked until the vendored sherpa-onnx AAR is replaced by a source-built/Debian dependency or a compliant build flavor. Signing must be planned before submission so existing users are not silently forced into an incompatible update path.
+
+### Consequences
+
+Version 1.0.9 / versionCode 10009 carries the new identity. The new SVG source is separate from retained upstream artwork and license notices. No F-Droid submission is claimed.
+
+### Verification
+
+All 239 unit tests pass. `lintDebug` reports 0 errors, 107 existing warnings, and 1 hint; `assembleDebug` and `assembleRelease` pass separately. Launcher generation is byte-for-byte idempotent, both generated shapes were image-inspected, and `aapt2` verified version 10009 plus the adaptive/monochrome layers and all color configurations in the packaged APKs. Actual Material and launcher appearance still requires physical-device verification.

@@ -50,7 +50,7 @@ CI (`.github/workflows/build.yml`) runs the full command and uploads `CalmType-d
 - Stage exact task paths only and review the diff before committing.
 - Record device verification in the PR with APK/commit, phone/Android version, observed behavior, and remaining issues. Never claim untested device behavior passed.
 - Record architectural and product rationale in `DECISIONS.md`; do not move reasoning or status narratives into README.
-- Regenerate legacy launcher PNGs with `java scripts/GenerateLauncherIcons.java` after editing the launcher vector. CI signs releases only with all four `CALMTYPE_*` secrets; never request or print their values.
+- Regenerate legacy launcher PNGs with `java scripts/GenerateLauncherIcons.java` after editing the launcher vector. Keep the in-app logo on MaterialTheme colors, launcher colors in their light/dark and v31 resource qualifiers, and the adaptive monochrome layer in sync. Legacy PNGs are static fallbacks and cannot follow system colors. CI signs releases only with all four `CALMTYPE_*` secrets; never request or print their values.
 
 ## AI assistance
 

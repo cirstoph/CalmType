@@ -25,17 +25,16 @@ private const val MAX_DOWNLOAD_ATTEMPTS = 3
 class NemotronModelManager(private val context: Context) {
     private fun modelRoot(): File = context.getExternalFilesDir(null) ?: context.filesDir
 
-    fun getModelDir(): File {
-        val dir = File(modelRoot(), NemotronModel.DIR_NAME)
-        if (!dir.exists()) dir.mkdirs()
-        return dir
-    }
+    fun getModelDir(): File = File(modelRoot(), NemotronModel.DIR_NAME)
 
     fun isInstalled(): Boolean = NemotronModel.isInstalled(modelRoot())
 
     fun totalDownloadSizeBytes(): Long = NemotronModel.TOTAL_BYTES
 
-    fun deleteModel(): Boolean = getModelDir().deleteRecursively()
+    fun deleteModel(): Boolean {
+        val dir = getModelDir()
+        return !dir.exists() || dir.deleteRecursively()
+    }
 
     fun deleteObsoleteModels() {
         var foundLegacy = false
@@ -53,6 +52,7 @@ class NemotronModelManager(private val context: Context) {
     suspend fun downloadModel(onProgress: (Float) -> Unit): Boolean =
         withContext(Dispatchers.IO) {
             val dir = getModelDir()
+            if (!dir.exists()) dir.mkdirs()
             val validFiles = mutableSetOf<String>()
             var cumulative = 0L
             var requiredBytes = 0L

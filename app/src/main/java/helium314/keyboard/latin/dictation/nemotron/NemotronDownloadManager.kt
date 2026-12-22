@@ -20,6 +20,17 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = DictationLogTags.MODEL_MANAGER
 
+internal class DownloadProgressTracker {
+    private var lastPercent = -1
+
+    fun shouldPublish(progress: Float): Boolean {
+        val percent = (progress.coerceIn(0f, 1f) * 100).toInt()
+        if (percent == lastPercent) return false
+        lastPercent = percent
+        return true
+    }
+}
+
 object NemotronDownloadManager {
     sealed interface State {
         data object Missing : State
@@ -56,13 +67,16 @@ object NemotronDownloadManager {
         if (state is State.Downloading || state is State.Cancelling || state is State.Deleting) return
         val app = context.applicationContext
         val current = ++operation
+        val progressTracker = DownloadProgressTracker()
         state = State.Downloading(0f)
         downloadJob = scope.launch {
             val ok = try {
                 NemotronModelManager(app).downloadModel { progress ->
-                    scope.launch {
-                        if (current == operation && state is State.Downloading) {
-                            state = State.Downloading(progress)
+                    if (progressTracker.shouldPublish(progress)) {
+                        scope.launch {
+                            if (current == operation && state is State.Downloading) {
+                                state = State.Downloading(progress)
+                            }
                         }
                     }
                 }

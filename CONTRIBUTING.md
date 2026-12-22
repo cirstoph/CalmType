@@ -61,3 +61,24 @@ Onboarding lives in `settings/WelcomeWizard.kt`, with subtype construction in `O
 - Keep legacy preference literals inside the idempotent migration and its tests; legacy log names may also appear in backup exclusions. New code uses `dictation` and `spoken punctuation` terminology.
 - When the model directory changes, update both backup-rule files as well as the model specification and migration.
 - Record architectural and product rationale in [DECISIONS.md](DECISIONS.md); keep README focused on user instructions.
+
+## Community contributions
+
+- Open an issue before significant features or upstream upgrades so scope and product fit can be discussed first.
+- Keep pull requests focused, include tests for logic changes, and run the full build/test/lint command. Mark microphone, cursor, download, migration, and IME lifecycle behavior as unverified until tested on a physical device.
+- Preserve privacy, license notices, and the local-only feature set. Never include credentials, private keys, dictated text, or personal test data.
+
+## Keeping the fork minimal
+
+- Treat HeliBoard and WhisperBoard as upstream projects. Prefer adopting relevant upstream fixes over maintaining local reimplementations, and review CalmType's diff against both when updating.
+- Keep CalmType-specific dictation, onboarding, and product behavior isolated. Change shared upstream files only when integration requires it.
+- Avoid unrelated reformatting, dependency upgrades, settings redesigns, and feature additions. Record exceptions and product rationale in [DECISIONS.md](DECISIONS.md).
+- Require pull requests, successful CI, and owner review through GitHub branch protection. Documentation and CODEOWNERS alone do not enforce review.
+
+## F-Droid readiness
+
+The main F-Droid repository is currently blocked by `app/libs/sherpa-onnx-2.0.4.aar`. F-Droid requires FOSS dependencies and binary dependencies such as JAR/AAR files to be built from source or obtained from Debian. Replace the vendored AAR with a compliant source build or provide a compliant build flavor before submitting a Request for Packaging or an `fdroiddata` merge request.
+
+The public source, GPL license, versioned fastlane changelogs, and command-line build instructions are already present. Create a version tag for each release and keep those changelogs current. Reproducible builds are optional for inclusion but strongly recommended.
+
+Decide the signing strategy before submission. APKs signed by F-Droid cannot update APKs signed with CalmType's current upload key. Reproducible builds with `Binaries` and `AllowedAPKSigningKeys` can preserve the existing signature when F-Droid reproduces the APK exactly; otherwise plan and communicate a one-time reinstall.

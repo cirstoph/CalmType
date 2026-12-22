@@ -1,0 +1,1 @@
+Neues CalmType-Logo in Onboarding, Info und Launcher-Symbolen. Die App-Farben folgen Material Dynamic Color, unterstützte Launcher nutzen thematische Symbole ab Android 13, ältere Symbole bleiben statisch. Außerdem gibt es jetzt Hinweise für Mitwirkende und einen schlanken Fork.

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -149,6 +150,7 @@ fun WelcomeWizard(
                     0 -> SetupPage(
                         title = stringResource(R.string.setup_welcome_title, stringResource(ctx.applicationInfo.labelRes)),
                         instruction = stringResource(R.string.setup_private_instruction),
+                        showLogo = true,
                     ) {
                         Button(onClick = { step = 1 }, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.setup_start_action))
@@ -243,9 +245,14 @@ fun WelcomeWizard(
 private fun SetupPage(
     title: String,
     instruction: String,
+    showLogo: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (showLogo) {
+            CalmTypeLogo(Modifier.size(96.dp), title)
+            Spacer(Modifier.height(24.dp))
+        }
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,

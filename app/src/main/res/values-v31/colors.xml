@@ -24,4 +24,6 @@
     <color name="action_bar_color">@android:color/system_accent1_50</color>
     <color name="dialog_background">@android:color/system_neutral2_50</color>
     <color name="drop_down_menu_background">@android:color/system_neutral2_50</color>
+    <color name="calmtype_logo_background">@android:color/system_accent1_100</color>
+    <color name="calmtype_logo_foreground">@android:color/system_accent1_700</color>
 </resources>

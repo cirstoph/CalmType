@@ -1,5 +1,7 @@
 # CalmType
 
+![CalmType logo](art/calmtype_logo.svg)
+
 CalmType is a focused HeliBoard keyboard with private, on-device dictation. Nemotron 3.5 Streaming runs locally through sherpa-onnx—no cloud transcription, accounts, ads, or telemetry.
 
 ## Setup
@@ -34,6 +36,10 @@ Requirements: JDK 21, Android SDK 35, NDK `28.0.13004108`.
 ```
 
 APKs are written to `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/`. CI runs the same command and uploads `CalmType-debug`; it uploads `CalmType-release-signed` only when all signing secrets are configured. An unsigned local release APK is a build output only and cannot be installed.
+
+## Contributing
+
+CalmType intentionally remains a small, local-only HeliBoard fork. See [CONTRIBUTING.md](CONTRIBUTING.md) for build and test requirements, community guidelines, upstream-scope rules, and the current F-Droid dependency blocker.
 
 ## License and credits
 

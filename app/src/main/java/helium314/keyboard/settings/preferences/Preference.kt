@@ -57,6 +57,7 @@ fun Preference(
     modifier: Modifier = Modifier,
     description: String? = null,
     @DrawableRes icon: Int? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
     value: @Composable (RowScope.() -> Unit)? = null,
 ) {
     Row(
@@ -68,7 +69,9 @@ fun Preference(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (icon != null)
+        if (leadingContent != null)
+            leadingContent()
+        else if (icon != null)
             IconOrImage(icon, name, 32)
         Column(modifier = Modifier.weight(1f)) {
             Text(text = name, style = MaterialTheme.typography.bodyLarge)

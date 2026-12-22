@@ -163,7 +163,7 @@ private fun Intent.filterIntentToOnlyIncludeEmailApps(context: Context, intentTo
 private fun getZipFileUri(context: Context) : Uri =
     FileProvider.getUriForFile(
         context,
-        context.getString(R.string.gesture_data_provider_authority),
+        GestureFileProvider.AUTHORITY,
         getGestureZipFile(context))
 
 @Composable
@@ -239,6 +239,10 @@ private fun fileGetDelegate(context: Context, filename: String): File {
 // necessary for giving the mail app access to an internal file
 // overrides to check when data is actually read (i.e. chooser not cancelled)
 class GestureFileProvider : FileProvider() {
+    companion object {
+        val AUTHORITY = BuildConfig.APPLICATION_ID + ".provider"
+    }
+
     override fun openFile(uri: Uri, mode: String, signal: CancellationSignal?): ParcelFileDescriptor? {
         try {
             return super.openFile(uri, mode, signal)

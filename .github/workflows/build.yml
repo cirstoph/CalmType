@@ -81,6 +81,12 @@ jobs:
           CALMTYPE_KEY_PASSWORD: ${{ secrets.CALMTYPE_KEY_PASSWORD }}
         run: ./gradlew testRunTestsUnitTest lintDebug assembleDebug assembleRelease --stacktrace
 
+      - name: Verify provider authorities
+        run: |
+          grep -q 'android:authorities="app.calmtype.keyboard.provider"' app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
+          grep -q 'android:authorities="app.calmtype.keyboard.debug.provider"' app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml
+          ! grep -q 'android:authorities="helium314.keyboard.provider"' app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
+
       - name: Upload debug APK
         if: ${{ always() }}
         uses: actions/upload-artifact@v7

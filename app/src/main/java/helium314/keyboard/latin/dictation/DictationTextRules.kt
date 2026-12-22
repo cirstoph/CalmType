@@ -94,8 +94,11 @@ object DictationTextRules {
         "de" to listOf("äh", "ähm", "hm", "hmm", "mh"),
     )
 
+    internal fun baseLanguage(language: String): String =
+        language.lowercase().replace('_', '-').substringBefore('-')
+
     /** Longest phrases first, so "point virgule" wins over "point". */
-    fun forLanguage(language: String): List<VoiceCommand> = when (language.lowercase()) {
+    fun forLanguage(language: String): List<VoiceCommand> = when (baseLanguage(language)) {
         "fr" -> FR
         "en" -> EN
         "nl" -> NL
@@ -104,5 +107,5 @@ object DictationTextRules {
     }.sortedByDescending { it.phrase.length }
 
     fun fillers(language: String): List<String> =
-        FILLERS[language.lowercase()] ?: FILLERS.values.flatten().distinct()
+        FILLERS[baseLanguage(language)] ?: FILLERS.values.flatten().distinct()
 }

@@ -51,7 +51,8 @@ object TranscriptPostProcessor {
     fun joinSegments(done: String, next: String, language: String = ""): String {
         if (done.isBlank()) return next
         if (next.isEmpty()) return done
-        val preserveCapital = SENTENCE_END.containsMatchIn(done) || language.equals("de", ignoreCase = true)
+        val preserveCapital = SENTENCE_END.containsMatchIn(done) ||
+            DictationTextRules.baseLanguage(language) == "de"
         val glued = if (preserveCapital) next else lowercaseFirstWord(next)
         return if (done.endsWith('\n')) done + glued else "$done $glued"
     }
@@ -131,7 +132,7 @@ object TranscriptPostProcessor {
     internal fun fixSpacing(text: String, language: String): String {
         var out = text.replace(SPACE_BEFORE_PUNCT, "$1").replace(SPACE_AFTER_OPEN, "(")
         out = out.replace(MISSING_SPACE_AFTER) { m -> (m.groupValues[1] + m.groupValues[2]) + " " }
-        if (language.equals("fr", ignoreCase = true)) {
+        if (DictationTextRules.baseLanguage(language) == "fr") {
             out = out.replace(FR_HIGH_PUNCT) { m -> " " + m.groupValues[1] + m.groupValues[2] }
         }
         return out

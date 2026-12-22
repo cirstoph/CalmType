@@ -19,6 +19,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 private const val TAG = DictationLogTags.MANAGER
 private const val MAX_RECORDING_MS = 3 * 60 * 1000L
@@ -26,6 +27,7 @@ private const val MAX_RECORDING_MS = 3 * 60 * 1000L
 class DictationManager(
     private val context: Context,
     private val modelProvider: DictationModelProvider,
+    private val keyboardLocale: () -> Locale,
 ) {
     private var generation = 0L
     private val engine: DictationEngine? get() = modelProvider.peekEngine()
@@ -52,7 +54,6 @@ class DictationManager(
     var onStateChanged: ((RecordingState) -> Unit)? = null
 
     private val dictationPrefs = DictationPrefs(context)
-    private val language get() = dictationPrefs.language
     private val liveText get() = dictationPrefs.liveText
     private val micButtonMode get() = dictationPrefs.micButtonMode
     private val postProcessOptions get() = dictationPrefs.postProcessOptions
@@ -193,7 +194,7 @@ class DictationManager(
             return
         }
         onModelReadyChanged?.invoke(true)
-        val sessionLanguage = language
+        val sessionLanguage = DictationLanguages.resolve(dictationPrefs.language, keyboardLocale())
         val sessionPostProcessOptions = postProcessOptions
         lateinit var transcriber: StreamingTranscriber
         transcriber = StreamingTranscriber(

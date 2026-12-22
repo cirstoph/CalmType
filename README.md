@@ -13,6 +13,8 @@ Provisional text appears at the cursor while speaking. You can type between phra
 
 **Mic indicator:** yellow = model unavailable or loading, green = ready, red = listening or finishing the current stream.
 
+**Dictation language:** choose Auto, the current keyboard language, or a fixed locale. 32 locales are ready to use; 8 adaptation-ready locales are shown but disabled because they require model fine-tuning. If the keyboard locale is unavailable, Auto is used.
+
 ## Updates
 
 Android updates require the same `applicationId`, the same signing certificate, and a higher `versionCode`. Always use a release APK signed with the same upload key; CI debug keys change between runners. Android cannot install unsigned APKs, so CI publishes release artifacts only when signing is configured. Switching between `.debug` and release or changing keys requires a one-time uninstall, so back up first. Opening a newer signed APK offers the update; automatic update checks are not included.

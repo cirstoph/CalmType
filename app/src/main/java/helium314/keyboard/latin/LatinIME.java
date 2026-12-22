@@ -556,7 +556,10 @@ public class LatinIME extends InputMethodService implements
         mHandler.onCreate();
 
         // Initialize dictation
-        mDictationManager = new DictationManager(this, new NemotronModelProvider(this));
+        mDictationManager = new DictationManager(
+                this,
+                new NemotronModelProvider(this),
+                () -> mRichImm.getCurrentSubtypeLocale());
         mDictationManager.setOnTranscriptionResult(text -> {
             final String current = mInputLogic.mConnection.getComposingText();
             if (mDictationEditGuard.isUserEdit(current)) {

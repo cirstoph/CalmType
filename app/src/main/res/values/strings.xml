@@ -1111,13 +1111,11 @@ New dictionary:
     <string name="dictation_microphone_permission">Microphone permission is required for dictation</string>
     <string name="dictation_microphone_unavailable">Microphone unavailable</string>
     <string name="dictation_model_load_failed">Could not load the dictation model. Try downloading it again.</string>
-    <string name="dictation_language_summary">The model supports 40 language locales; CalmType offers Auto, DE, EN, FR, and NL. A fixed language is recommended and controls cleanup and spoken punctuation.</string>
+    <string name="dictation_language_summary">Choose Auto, the current keyboard language, or one of 32 ready locales. If the keyboard locale is unavailable, Auto is used. 8 additional locales are listed but require model fine-tuning. A fixed language controls cleanup and spoken punctuation.</string>
     <string name="dictation_language_auto">Auto-detect</string>
-    <string name="dictation_language_de">German</string>
-    <string name="dictation_language_en">English</string>
-    <string name="dictation_language_fr">French</string>
-    <string name="dictation_language_nl">Dutch</string>
-    <string name="dictation_model_description">On-device · 40 language locales · German supported · no audio leaves your phone</string>
+    <string name="dictation_language_keyboard">Use keyboard language (%1$s)</string>
+    <string name="dictation_language_adaptation">fine-tuning required</string>
+    <string name="dictation_model_description">On-device · 32 ready language locales · no audio leaves your phone</string>
     <string name="dictation_mic_ready">Dictation ready</string>
     <string name="dictation_mic_recording">Listening and transcribing</string>
     <string name="dictation_mic_processing">Finishing dictation</string>

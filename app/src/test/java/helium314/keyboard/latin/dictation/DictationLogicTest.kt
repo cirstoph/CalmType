@@ -134,6 +134,15 @@ class DictationTextAccumulatorTest {
         assertEquals("", accumulator.partial("Goodbye"))
     }
 
+    @Test fun revisedContextKeepsLastPartialUntilTheNextSegment() {
+        val accumulator = DictationTextAccumulator()
+        accumulator.segment("Hello world", "")
+        assertEquals(" again", accumulator.partial("Hello world again"))
+        assertEquals(" again", accumulator.partial("Goodbye"))
+        assertEquals(" Goodbye", accumulator.segment("Goodbye", " Goodbye"))
+        assertEquals("", accumulator.partial("Goodbye"))
+    }
+
     @Test fun changedContextUsesOnlyTheNewSegmentDelta() {
         val accumulator = DictationTextAccumulator()
         accumulator.segment("Hello world", "")

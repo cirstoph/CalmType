@@ -24,7 +24,7 @@ class AudioRecorder {
     fun start(): Boolean {
         if (isRecording) return true
         if (recordingThread?.isAlive == true) return false
-        forceCleanup()
+        interruptRecordingThread()
 
         val minBufferSize = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
@@ -120,30 +120,15 @@ class AudioRecorder {
         if (thread === Thread.currentThread()) return !thread.isAlive
         thread.join(3000)
         if (thread.isAlive) {
-            Log.w(TAG, "Recording thread still alive after wait timeout, forcing cleanup")
-            forceCleanup()
-            thread.interrupt()
+            Log.w(TAG, "Recording thread still alive after wait timeout, interrupting it")
+            interruptRecordingThread()
             thread.join(500)
         }
         return !thread.isAlive
     }
 
     @Synchronized
-    private fun forceCleanup() {
-        val recorder = audioRecord
-        audioRecord = null
-        if (recorder != null) {
-            try {
-                recorder.stop()
-            } catch (e: Exception) {
-                Log.w(TAG, "Error force-stopping AudioRecord", e)
-            }
-            try {
-                recorder.release()
-            } catch (e: Exception) {
-                Log.w(TAG, "Error force-releasing AudioRecord", e)
-            }
-        }
+    private fun interruptRecordingThread() {
         val thread = recordingThread
         if (thread?.isAlive == true && thread !== Thread.currentThread()) {
             thread.interrupt()

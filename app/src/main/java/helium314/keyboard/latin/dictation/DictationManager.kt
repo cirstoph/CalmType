@@ -43,6 +43,7 @@ class DictationManager(
     private var sessionEngineReleasePending = false
 
     val isRecording: Boolean get() = sessionState.current == RecordingState.RECORDING
+    val isModelReady: Boolean get() = engine != null
 
     var onTranscriptionResult: ((String) -> Unit)? = null
     var onPartialResult: ((String) -> Unit)? = null
@@ -162,6 +163,7 @@ class DictationManager(
 
     fun refreshModelState() = preloadModel()
 
+    @Synchronized
     private fun loadModelAsync(): CompletableDeferred<Boolean> {
         engine?.let { return CompletableDeferred(true) }
         modelLoad?.let { if (!it.isCompleted) return it }
@@ -240,6 +242,7 @@ class DictationManager(
             streaming = null
             recorder.onSamples = null
             transcriber.discard()
+            resetState()
             return
         }
         if (!recorder.start()) {
@@ -303,7 +306,6 @@ class DictationManager(
         }
     }
 
-    @Synchronized
     private fun loadEngineInternal(): Boolean {
         if (engine != null) return true
         return modelProvider.loadEngine() != null

@@ -21,8 +21,15 @@ class DictationEditGuardTest {
     @Test fun changedPartialIsLatchedAsUserEdit() {
         val guard = DictationEditGuard()
         guard.onPartial(" dictated")
+        assertTrue(guard.checkAndLatchUserEdit(" typed"))
+        assertTrue(guard.checkAndLatchUserEdit(" dictated"))
+    }
+
+    @Test fun queryDoesNotLatchUserEdit() {
+        val guard = DictationEditGuard()
+        guard.onPartial(" dictated")
         assertTrue(guard.isUserEdit(" typed"))
-        assertTrue(guard.isUserEdit(" dictated"))
+        assertFalse(guard.isUserEdit(" dictated"))
     }
 
     @Test fun cancellationKeepsManualCompositionWhenNoPartialExists() {
@@ -47,7 +54,7 @@ class DictationEditGuardTest {
     @Test fun resetAllowsNewPhraseAfterUserEdit() {
         val guard = DictationEditGuard()
         guard.onPartial(" old")
-        assertTrue(guard.isUserEdit(" manual"))
+        assertTrue(guard.checkAndLatchUserEdit(" manual"))
         guard.reset()
         assertFalse(guard.isUserEdit(""))
         guard.onPartial(" new")

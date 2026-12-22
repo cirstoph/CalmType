@@ -14,6 +14,8 @@ class DictationEditGuard {
         lastPartial = text
     }
 
+    fun hasPartial(): Boolean = lastPartial.isNotEmpty()
+
     fun onUserEdit() {
         userEdit = true
     }
@@ -22,8 +24,13 @@ class DictationEditGuard {
         if (userEdit) return true
         if (currentComposing == lastPartial) return false
         if (lastPartial.isNotEmpty() && currentComposing.isEmpty()) return false
-        userEdit = true
         return true
+    }
+
+    fun checkAndLatchUserEdit(currentComposing: String): Boolean {
+        val result = isUserEdit(currentComposing)
+        if (result) userEdit = true
+        return result
     }
 
     fun shouldClearProvisionalText(currentComposing: String): Boolean =

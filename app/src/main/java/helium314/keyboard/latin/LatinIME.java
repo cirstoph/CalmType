@@ -562,7 +562,7 @@ public class LatinIME extends InputMethodService implements
                 () -> mRichImm.getCurrentSubtypeLocale());
         mDictationManager.setOnTranscriptionResult(text -> {
             final String current = mInputLogic.mConnection.getComposingText();
-            if (mDictationEditGuard.isUserEdit(current)) {
+            if (mDictationEditGuard.checkAndLatchUserEdit(current)) {
                 mInputLogic.mConnection.finishComposingText();
                 if (!mDictationHasOutput) mDictationPrefix = dictationPrefix();
             }
@@ -574,7 +574,7 @@ public class LatinIME extends InputMethodService implements
         });
         mDictationManager.setOnPartialResult(text -> {
             final String current = mInputLogic.mConnection.getComposingText();
-            if (mDictationEditGuard.isUserEdit(current)) return Unit.INSTANCE;
+            if (mDictationEditGuard.checkAndLatchUserEdit(current)) return Unit.INSTANCE;
             final String typed = withDictationPrefix(text);
             mDictationEditGuard.onPartial(typed);
             mInputLogic.mConnection.setComposingText(typed, 1);
@@ -840,6 +840,9 @@ public class LatinIME extends InputMethodService implements
         if (hasSuggestionStripView()) {
             mSuggestionStripView.setRtl(mRichImm.getCurrentSubtype().isRtlSubtype());
             mSuggestionStripView.setListener(this, view);
+            if (mDictationManager != null) {
+                mSuggestionStripView.updateModelReady(mDictationManager.isModelReady());
+            }
         }
     }
 
@@ -1158,9 +1161,14 @@ public class LatinIME extends InputMethodService implements
         // view is not displayed we have no means of showing suggestions anyway, and if it is then
         // we want to show suggestions anyway.
         final SettingsValues settingsValues = mSettings.getCurrent();
-        final boolean selectionChangedExternally = newSelStart != mInputLogic.mConnection.getExpectedSelectionStart()
-                || newSelEnd != mInputLogic.mConnection.getExpectedSelectionEnd();
-        if (selectionChangedExternally) mDictationEditGuard.onUserEdit();
+        final boolean selectionChangedExternally = (newSelStart != mInputLogic.mConnection.getExpectedSelectionStart()
+                || newSelEnd != mInputLogic.mConnection.getExpectedSelectionEnd())
+                && !mInputLogic.mConnection.isBelatedExpectedUpdate(oldSelStart, newSelStart, oldSelEnd, newSelEnd,
+                composingSpanStart, composingSpanEnd);
+        if (selectionChangedExternally && ((mDictationManager != null && mDictationManager.isRecording())
+                || mDictationEditGuard.hasPartial())) {
+            mDictationEditGuard.onUserEdit();
+        }
         final boolean userChangedSelection = isInputViewShown()
                 && mInputLogic.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd, settingsValues);

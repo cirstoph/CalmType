@@ -13,13 +13,12 @@ labels: bug
 2.
 
 **Setup**
-- WhisperBoard version (Settings > About):
-- Phone and Android version (and whether it is the maker's ROM or a custom one):
-- Engine: local / cloud / auto
+- CalmType version and commit (Settings → About):
+- Phone and Android version (stock or custom ROM):
 - Mic button mode: tap or hold / hold / tap
 - Dictation language:
-- Using WhisperBoard as your keyboard, or as voice input for another keyboard (which one)?
+- Mic indicator color when the issue occurs:
+- Using CalmType as the current keyboard? yes / no
 
 **Crash report or logcat**
-If the keyboard offered a crash report at restart, attach it. Please check that the file holds no text
-you dictated: the app does not log it, but logcat may contain what other apps logged.
+If CalmType offered a crash report at restart, attach it. Check that the file contains no dictated text: CalmType does not log it, but logcat may contain text logged by other apps.

@@ -1,0 +1,1 @@
+Improved dictation lifecycle, model-neutral architecture, verified model downloads, privacy controls, and backup rules.

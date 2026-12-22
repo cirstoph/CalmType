@@ -1,1 +1,1 @@
-Anpassbare quelloffene Tastatur
+Einfache Tastatur mit privater Offline-Diktierfunktion

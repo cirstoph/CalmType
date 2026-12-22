@@ -1,0 +1,4 @@
+* Replaced Parakeet Ultra with native Nemotron 3.5 streaming recognition
+* Live partial text and endpoint commits without re-decoding the full audio buffer
+* German remains the default; a fixed language is recommended for live dictation
+* New resumable model download of about 682 MB; previous Parakeet files are removed automatically

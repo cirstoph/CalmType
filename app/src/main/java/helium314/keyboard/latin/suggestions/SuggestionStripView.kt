@@ -27,6 +27,8 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.toColorInt
 import androidx.core.view.isVisible
 import helium314.keyboard.compat.isDeviceLocked
 import helium314.keyboard.event.HapticEvent
@@ -503,25 +505,50 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
     }
 
+    private var dictationState = helium314.keyboard.latin.dictation.RecordingState.IDLE
+    private var dictationModelReady = false
+
     fun updateVoiceKey() {
         val show = Settings.getValues().mShowsVoiceInputKey
         toolbar.findViewWithTag<View>(ToolbarKey.VOICE)?.isVisible = show
         pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE)?.isVisible = show
+        updateDictationIndicator()
     }
 
-    fun updateWhisperState(state: helium314.keyboard.latin.whisper.WhisperManager.RecordingState) {
-        val voiceKey = toolbar.findViewWithTag<View>(ToolbarKey.VOICE)
-            ?: pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE)
-        when (state) {
-            helium314.keyboard.latin.whisper.WhisperManager.RecordingState.RECORDING -> {
-                voiceKey?.setBackgroundColor(Color.parseColor("#CC0000"))
-            }
-            helium314.keyboard.latin.whisper.WhisperManager.RecordingState.TRANSCRIBING -> {
-                voiceKey?.setBackgroundColor(Color.parseColor("#FF8800"))
-            }
-            helium314.keyboard.latin.whisper.WhisperManager.RecordingState.IDLE -> {
-                voiceKey?.background = null
-            }
+    fun updateDictationState(state: helium314.keyboard.latin.dictation.RecordingState) {
+        dictationState = state
+        updateDictationIndicator()
+    }
+
+    fun updateModelReady(ready: Boolean) {
+        dictationModelReady = ready
+        updateDictationIndicator()
+    }
+
+    private fun updateDictationIndicator() {
+        val voiceKeys = listOfNotNull(
+            toolbar.findViewWithTag<ImageButton>(ToolbarKey.VOICE),
+            pinnedKeys.findViewWithTag<ImageButton>(ToolbarKey.VOICE),
+        )
+        val recording = dictationState == helium314.keyboard.latin.dictation.RecordingState.RECORDING
+        val finalizing = dictationState == helium314.keyboard.latin.dictation.RecordingState.FINALIZING
+        val loading = dictationState == helium314.keyboard.latin.dictation.RecordingState.LOADING
+        val (statusColor, label) = when {
+            recording -> "#FFD32F2F".toColorInt() to R.string.dictation_mic_recording
+            finalizing -> "#FFD32F2F".toColorInt() to R.string.dictation_mic_processing
+            loading -> "#FFFBC02D".toColorInt() to R.string.dictation_mic_loading
+            dictationModelReady -> "#FF2E7D32".toColorInt() to R.string.dictation_mic_ready
+            else -> "#FFFBC02D".toColorInt() to R.string.dictation_mic_not_ready
+        }
+        val colors = Settings.getValues().mColors
+        val iconColor = colors.get(ColorType.TOOL_BAR_KEY)
+        voiceKeys.forEach { key ->
+            key.background = null
+            colors.setBackground(key, ColorType.STRIP_BACKGROUND)
+            val micDrawable = ContextCompat.getDrawable(context, R.drawable.ic_mic_action_bar)
+                ?: return@forEach
+            key.setImageDrawable(DictationIndicatorDrawable(micDrawable, iconColor, statusColor))
+            key.contentDescription = context.getString(label)
         }
     }
 
@@ -543,6 +570,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         toolbarExpandKey.setOnClickListener(if (hideToolbarKeys || !toolbarIsExpandable) null else this)
         pinnedKeys.visibility = if (hideToolbarKeys) GONE else suggestionsStrip.visibility
         isExternalSuggestionVisible = false
+        updateDictationIndicator()
     }
 
     private fun addKeyToPinnedKeys(pinnedKey: ToolbarKey) {
@@ -559,6 +587,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         copy.isActivated = original.isActivated
         setupKey(copy, Settings.getValues().mColors)
         pinnedKeys.addView(copy)
+        if (pinnedKey == ToolbarKey.VOICE) {
+            wireMicPushToTalk(copy)
+            updateDictationIndicator()
+        }
     }
 
     private fun setupKey(view: ImageButton, colors: Colors) {
@@ -588,7 +620,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                     listener.onMicRelease()
                     true
                 }
-                else -> false
+                else -> true
             }
         }
     }

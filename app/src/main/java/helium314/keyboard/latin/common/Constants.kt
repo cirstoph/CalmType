@@ -13,10 +13,8 @@ object Links {
     const val WIKI_URL = "$GITHUB/wiki"
     const val CUSTOM_LAYOUTS = "$GITHUB/discussions/categories/custom-layout"
     const val CUSTOM_COLORS = "$GITHUB/discussions/categories/custom-colors"
-    // WhisperBoard fork: the only source the in-app updater will ever download from
-    const val WHISPERBOARD_GITHUB = "https://github.com/david-digitis/WhisperBoard"
-    const val WHISPERBOARD_RELEASES = "$WHISPERBOARD_GITHUB/releases"
-    const val WHISPERBOARD_LATEST_RELEASE_API = "https://api.github.com/repos/david-digitis/WhisperBoard/releases/latest"
+    const val CALMTYPE_GITHUB = "https://github.com/cirstoph/CalmType"
+    const val CALMTYPE_LICENSE = "$CALMTYPE_GITHUB/blob/main/LICENSE"
 }
 
 val combiningRange = 0x300..0x35b

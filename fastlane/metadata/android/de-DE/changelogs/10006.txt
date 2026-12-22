@@ -1,0 +1,1 @@
+Einfaches Tastatur-Mic mit größerem Punkt und neues App-Icon. Onboarding zentriert, Download-Aktionen verbessert und signierte Release-Artefakte für kompatible Updates vorbereitet. Unsignierte Release-APKs werden nicht mehr bereitgestellt, da Android sie nicht installieren kann.

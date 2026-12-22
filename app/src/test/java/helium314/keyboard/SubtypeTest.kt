@@ -34,6 +34,11 @@ class SubtypeTest {
 
     @BeforeTest fun setUp() {
         latinIME = Robolectric.setupService(LatinIME::class.java)
+        latinIME.prefs().edit()
+            .putString(Settings.PREF_ENABLED_SUBTYPES, "")
+            .putString(Settings.PREF_SELECTED_SUBTYPE, "")
+            .apply()
+        SubtypeSettings.reloadEnabledSubtypes(latinIME)
         ShadowLog.setupLogging()
         ShadowLog.stream = System.out
         params = KeyboardParams()

@@ -45,6 +45,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     // language slide state
     private var initialSubtype: InputMethodSubtype? = null
     private var subtypeSwitchCount = 0
+    private var spaceSelectionAnchor = -1
+    private var spaceSelectionFocus = -1
 
     override fun onPressKey(primaryCode: Int, repeatCount: Int, isSinglePointer: Boolean, hapticEvent: HapticEvent) {
         metaOnPressKey(primaryCode)
@@ -208,6 +210,49 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         onCodeInput(KeyCode.DELETE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
     }
 
+    override fun onStartSpaceSelection(): Boolean {
+        if (!connection.isCursorPositionKnown) return false
+        inputLogic.finishInput()
+        val anchor = connection.expectedSelectionEnd
+        if (anchor < 0) return false
+        spaceSelectionAnchor = anchor
+        spaceSelectionFocus = anchor
+        return true
+    }
+
+    override fun onMoveSpaceSelection(rawSteps: Int): Boolean {
+        if (rawSteps == 0 || spaceSelectionAnchor < 0 || spaceSelectionFocus < 0) return false
+        val rtl = RichInputMethodManager.getInstance().currentSubtype.isRtlSubtype
+        val steps = if (rtl) -rawSteps else rawSteps
+        val focus = spaceSelectionFocus
+        if (!connection.setSelection(focus, focus)) return false
+        val text = if (steps < 0) connection.getTextBeforeCursor(-steps * 4, 0)
+        else connection.getTextAfterCursor(steps * 4, 0)
+        if (text == null) {
+            connection.setSelection(spaceSelectionAnchor, focus)
+            return false
+        }
+        val moveSteps = if (steps < 0) negativeMoveSteps(text, steps, allowEmoji = true)
+        else positiveMoveSteps(text, steps, allowEmoji = true)
+        if (moveSteps == 0) {
+            connection.setSelection(spaceSelectionAnchor, focus)
+            return false
+        }
+        val newFocus = (focus + moveSteps).coerceAtLeast(0)
+        if (!connection.setSelection(spaceSelectionAnchor, newFocus)) {
+            connection.setSelection(spaceSelectionAnchor, focus)
+            return false
+        }
+        spaceSelectionFocus = newFocus
+        if (steps < 0) gestureMoveBackHaptics() else gestureMoveForwardHaptics()
+        return true
+    }
+
+    override fun onEndSpaceSelection() {
+        spaceSelectionAnchor = -1
+        spaceSelectionFocus = -1
+    }
+
     override fun resetMetaState() {
         metaState = 0
     }
@@ -317,28 +362,28 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         return true
     }
 
-    private fun positiveMoveSteps(text: CharSequence, steps: Int): Int {
+    private fun positiveMoveSteps(text: CharSequence, steps: Int, allowEmoji: Boolean = false): Int {
         var actualSteps = 0
         // corrected steps to avoid splitting chars belonging to the same codepoint
         loopOverCodePoints(text) { cp, charCount ->
             // For emojis we (incorrectly) return 0 so the move is handled by virtual arrow key presses.
             // This is a simple workaround to avoid determining the correct character count, which can
             // be tricky because in some cases older Android versions show two emojis where newer ones show one.
-            if (StringUtils.mightBeEmoji(cp)) return 0
+            if (!allowEmoji && StringUtils.mightBeEmoji(cp)) return 0
             actualSteps += charCount
             actualSteps >= steps
         }
         return min(actualSteps, text.length)
     }
 
-    private fun negativeMoveSteps(text: CharSequence, steps: Int): Int {
+    private fun negativeMoveSteps(text: CharSequence, steps: Int, allowEmoji: Boolean = false): Int {
         var actualSteps = 0
         // corrected steps to avoid splitting chars belonging to the same codepoint
         loopOverCodePointsBackwards(text) { cp, charCount ->
             // For emojis we (incorrectly) return 0 so the move is handled by virtual arrow key presses.
             // This is a simple workaround to avoid determining the correct character count, which can
             // be tricky because in some cases older Android versions show two emojis where newer ones show one.
-            if (StringUtils.mightBeEmoji(cp)) return 0
+            if (!allowEmoji && StringUtils.mightBeEmoji(cp)) return 0
             actualSteps -= charCount
             actualSteps <= steps
         }

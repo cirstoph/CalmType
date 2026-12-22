@@ -75,8 +75,7 @@ object Defaults {
     const val PREF_LANGUAGE_SWITCH_KEY = "internal"
     const val PREF_SHOW_EMOJI_KEY = false
     const val PREF_VARIABLE_TOOLBAR_DIRECTION = true
-    const val PREF_ADDITIONAL_SUBTYPES = "de${Separators.SET}${ExtraValue.KEYBOARD_LAYOUT_SET}=MAIN:qwerty${Separators.SETS}" +
-            "fr${Separators.SET}${ExtraValue.KEYBOARD_LAYOUT_SET}=MAIN:qwertz${Separators.SETS}" +
+    const val PREF_ADDITIONAL_SUBTYPES = "fr${Separators.SET}${ExtraValue.KEYBOARD_LAYOUT_SET}=MAIN:qwertz${Separators.SETS}" +
             "hu${Separators.SET}${ExtraValue.KEYBOARD_LAYOUT_SET}=MAIN:qwerty"
     const val PREF_ENABLE_SPLIT_KEYBOARD = false
     const val PREF_ENABLE_SPLIT_KEYBOARD_LANDSCAPE = false
@@ -95,7 +94,7 @@ object Defaults {
     const val PREF_EMOJI_KEY_FIT = true
     const val PREF_EMOJI_SKIN_TONE = ""
     const val PREF_SPACE_HORIZONTAL_SWIPE = "move_cursor"
-    const val PREF_SPACE_VERTICAL_SWIPE = "none"
+    const val PREF_SPACE_VERTICAL_SWIPE = "move_cursor"
     const val PREF_DELETE_SWIPE = true
     const val PREF_AUTOSPACE_AFTER_PUNCTUATION = false
     const val PREF_AUTOSPACE_AFTER_SUGGESTION = true
@@ -147,8 +146,9 @@ object Defaults {
     @JvmField
     val PREF_NAVBAR_COLOR = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     const val PREF_NARROW_KEY_GAPS = false
-    const val PREF_ENABLED_SUBTYPES = ""
-    const val PREF_SELECTED_SUBTYPE = ""
+    const val CALMTYPE_DEFAULT_SUBTYPE = "de${Separators.SET}${ExtraValue.KEYBOARD_LAYOUT_SET}=MAIN:qwertz,SupportTouchPositionCorrection"
+    const val PREF_ENABLED_SUBTYPES = CALMTYPE_DEFAULT_SUBTYPE
+    const val PREF_SELECTED_SUBTYPE = CALMTYPE_DEFAULT_SUBTYPE
     const val PREF_URL_DETECTION = false
     const val PREF_DONT_SHOW_MISSING_DICTIONARY_DIALOG = false
     const val PREF_TOOLBAR_MODE = "EXPANDABLE"
@@ -166,14 +166,11 @@ object Defaults {
     const val PREF_REMOVE_REDUNDANT_POPUPS = false
     const val PREF_SPACE_BAR_TEXT = ""
     const val PREF_TIMESTAMP_FORMAT = "yyyy-MM-dd HH:mm:ss"
-    const val PREF_WHISPER_LANGUAGE = "fr"
-    const val PREF_TRANSCRIPTION_MODE = "auto"
-    const val PREF_UPDATE_CHECK_AUTO = true
+    const val PREF_DICTATION_LANGUAGE = "de"
     const val PREF_MIC_BUTTON_MODE = "auto"
-    const val PREF_DICTATION_VOICE_COMMANDS = true
+    const val PREF_DICTATION_SPOKEN_PUNCTUATION = true
     const val PREF_DICTATION_REMOVE_FILLERS = true
     const val PREF_DICTATION_LIVE_TEXT = true
-    const val PREF_KEEP_MODEL_LOADED = false
     const val PREF_MODEL_REDOWNLOAD = false
     const val PREF_EMOJI_RECENT_KEYS = ""
     const val PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID = 0

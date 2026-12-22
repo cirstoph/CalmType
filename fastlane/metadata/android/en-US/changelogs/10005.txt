@@ -1,0 +1,1 @@
+Added Material 3 onboarding for language, layout, optional second language, microphone, and model setup. Refined the dictation mic icon with a small status dot.

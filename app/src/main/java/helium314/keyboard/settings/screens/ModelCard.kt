@@ -23,17 +23,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.whisper.DictationPrefs
-import helium314.keyboard.latin.whisper.ModelDownloadManager
-import helium314.keyboard.latin.whisper.ModelDownloadManager.State
-import helium314.keyboard.latin.whisper.TranscriptionMode
+import helium314.keyboard.latin.dictation.nemotron.NemotronDownloadManager
+import helium314.keyboard.latin.dictation.nemotron.NemotronDownloadManager.State
 
 /** Progress, error and buttons of the local model download, shared by every screen that offers it. */
 @Composable
-fun ModelDownloadControls(showDelete: Boolean) {
+fun ModelDownloadControls(showDelete: Boolean, trailingAction: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
-    val state = ModelDownloadManager.state
-    val sizeMB = ModelDownloadManager.sizeMB(context).toInt()
+    val state = NemotronDownloadManager.state
+    val sizeMB = NemotronDownloadManager.sizeMB(context).toInt()
 
     if (state is State.Downloading) {
         Spacer(Modifier.height(8.dp))
@@ -45,10 +43,27 @@ fun ModelDownloadControls(showDelete: Boolean) {
             textAlign = androidx.compose.ui.text.style.TextAlign.End,
         )
     }
-    if (state is State.Failed) {
+    if (state is State.Cancelling || state is State.Deleting) {
+        Spacer(Modifier.height(8.dp))
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        Text(
+            text = stringResource(
+                if (state is State.Cancelling) R.string.dictation_model_cancelling
+                else R.string.dictation_model_deleting
+            ),
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    if (state is State.Failed || state is State.DeleteBlocked || state is State.DeleteFailed) {
         Spacer(Modifier.height(4.dp))
         Text(
-            text = stringResource(R.string.whisper_download_failed),
+            text = stringResource(
+                when (state) {
+                    State.Failed -> R.string.dictation_download_failed
+                    State.DeleteBlocked -> R.string.dictation_delete_active
+                    else -> R.string.dictation_delete_failed
+                }
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -56,31 +71,38 @@ fun ModelDownloadControls(showDelete: Boolean) {
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (state is State.Missing || state is State.Failed) {
-            OutlinedButton(onClick = { ModelDownloadManager.download(context) }) {
+            OutlinedButton(onClick = { NemotronDownloadManager.download(context) }) {
                 Text(stringResource(R.string.dictation_model_download_size, sizeMB))
             }
         }
-        if (showDelete && state is State.Installed) {
-            TextButton(onClick = { ModelDownloadManager.delete(context) }) {
-                Text(stringResource(R.string.whisper_delete), color = MaterialTheme.colorScheme.error)
+        if (state is State.Downloading) {
+            TextButton(onClick = { NemotronDownloadManager.cancel(context) }) {
+                Text(stringResource(R.string.dictation_model_download_cancel))
             }
         }
+        if (showDelete && (state is State.Installed || state is State.Failed ||
+                state is State.DeleteBlocked || state is State.DeleteFailed)
+        ) {
+            TextButton(onClick = { NemotronDownloadManager.delete(context) }) {
+                Text(stringResource(R.string.dictation_delete), color = MaterialTheme.colorScheme.error)
+            }
+        }
+        trailingAction?.invoke()
     }
 }
 
 /**
  * Banner at the top of the settings when offline dictation has no model: either never downloaded,
- * or removed by an update that switched models (then it says so, see SherpaModelManager).
+ * or removed by an update that switched models (then it says so, see NemotronModelManager).
  */
 @Composable
 fun ModelCard() {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { ModelDownloadManager.refresh(context) }
-    val state = ModelDownloadManager.state
+    LaunchedEffect(Unit) { NemotronDownloadManager.refresh(context) }
+    val state = NemotronDownloadManager.state
     if (state is State.Installed) return
-    if (DictationPrefs(context).transcriptionMode == TranscriptionMode.CLOUD) return
-    val redownload = ModelDownloadManager.redownloadNeeded
-    val sizeMB = ModelDownloadManager.sizeMB(context).toInt()
+    val redownload = NemotronDownloadManager.redownloadNeeded
+    val sizeMB = NemotronDownloadManager.sizeMB(context).toInt()
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

@@ -1,0 +1,4 @@
+* Parakeet Ultra durch native Nemotron-3.5-Streaming-Erkennung ersetzt
+* Live-Text und Segmente ohne erneute Decodierung des gesamten Audio-Puffers
+* Deutsch bleibt Standard; für Live-Diktate ist eine feste Sprache empfohlen
+* Neuer fortsetzbarer Modell-Download mit etwa 682 MB; alte Parakeet-Dateien werden automatisch entfernt

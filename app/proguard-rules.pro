@@ -13,8 +13,8 @@
 -keepattributes SourceFile,LineNumberTable
 -dontobfuscate
 
-# sherpa-onnx : la couche JNI lit les fields des data classes par nom
-# (ex: OfflineRecognizerConfig.maxActivePaths). Sans ce keep, R8 supprime
-# les fields "non lus en Java" => RuntimeException: Failed to get field ID.
+# sherpa-onnx JNI reads data class fields by name (for example
+# OnlineRecognizerConfig.maxActivePaths). Without this keep, R8 removes fields
+# that appear unused to Java and native lookup fails with "Failed to get field ID".
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keepclassmembers class com.k2fsa.sherpa.onnx.** { *; }

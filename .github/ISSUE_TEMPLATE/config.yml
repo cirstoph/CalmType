@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Keyboard bug (layouts, suggestions, themes, gestures)
-    url: https://github.com/Helium314/HeliBoard/issues
-    about: The keyboard itself is HeliBoard. If the problem also happens in HeliBoard, report it there so everyone gets the fix.
+    url: https://github.com/cirstoph/CalmType/issues
+    about: Report CalmType keyboard problems here. Confirmed upstream HeliBoard issues may also be linked to the upstream project.
   - name: Dictionary request
     url: https://codeberg.org/Helium314/aosp-dictionaries
-    about: Dictionaries for suggestions and spell check are maintained in HeliBoard's dictionary repository.
+    about: Dictionaries for suggestions and spell check are maintained in the upstream HeliBoard dictionary repository.

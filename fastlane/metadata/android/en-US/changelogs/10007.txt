@@ -1,0 +1,1 @@
+Fixed an install conflict with WhisperBoard, added a dropdown with all model languages plus a keyboard-language option, and removed the decorative dot from the app icon.

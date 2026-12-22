@@ -1,70 +1,63 @@
-# Contributing to WhisperBoard
+# Contributing to CalmType
 
-WhisperBoard is [HeliBoard](https://github.com/Helium314/HeliBoard) plus voice dictation. Everything
-about the keyboard itself (layouts, suggestions, themes) is HeliBoard code: for those parts, HeliBoard's
-[contributing guide](https://github.com/Helium314/HeliBoard/blob/main/CONTRIBUTING.md) applies, and a
-fix that is not dictation-specific is best sent upstream first.
+CalmType is a focused HeliBoard fork with local, continuous dictation. Keyboard behavior comes from HeliBoard; generic dictation code belongs in `app/src/main/java/helium314/keyboard/latin/dictation/`, and model-specific adapters belong in its `nemotron/` subpackage.
 
 ## Build and test
 
-Android Studio, or JDK 21 with the Android SDK (API 35):
+Use JDK 21, Android SDK 35, and NDK `28.0.13004108`:
 
 ```bash
-./gradlew assembleDebug                                                   # app/build/outputs/apk/debug/
-./gradlew :app:testDebugUnitTest --tests "helium314.keyboard.latin.whisper.*"   # dictation logic
+./gradlew testRunTestsUnitTest lintDebug assembleDebug assembleRelease --stacktrace
+./gradlew :app:testRunTestsUnitTest --tests "helium314.keyboard.latin.dictation.*"
 ```
 
-Release builds need a `keystore.properties` file at the repository root (gitignored). Without it the
-release APK is unsigned, which is fine for testing.
+CI runs the full command and uploads the debug APK. Test microphone, cursor, download, migration, and IME lifecycle behavior on a physical device before calling them verified.
 
-## Where the voice code is
+## Dictation code
 
 ```
-app/src/main/java/helium314/keyboard/
-├── latin/whisper/
-│   ├── WhisperManager.kt          # recording, engine choice, results, voice orders
-│   ├── DictationPrefs.kt          # the dictation settings, read in one place
-│   ├── MicPressTracker.kt         # tap / hold / toggle semantics of the mic button
-│   ├── AudioRecorder.kt           # 16 kHz mono PCM capture
-│   ├── SherpaClient.kt            # Parakeet Ultra via sherpa-onnx
-│   ├── ParakeetHolder.kt          # process-wide model instance
-│   ├── ModelKeepAliveService.kt   # optional foreground service keeping the model loaded
-│   ├── StreamingTranscriber.kt    # Silero VAD segmentation + live partial results
-│   ├── SherpaModelManager.kt      # model download from Hugging Face
-│   ├── ModelDownloadManager.kt    # download state shared by the settings screens
-│   ├── DeepgramClient.kt          # Deepgram Nova-3 WebSocket client
-│   ├── TranscriptPostProcessor.kt # replacements, fillers, spoken punctuation, spacing, joins
-│   ├── VoiceCommands.kt           # per-language punctuation, filler and order tables
-│   ├── GeminiClient.kt            # AI actions
-│   └── ActionBarController.kt     # mic + AI action buttons above the keyboard
-├── latin/update/                  # in-app updater: check, download, verify, install
-├── latin/LatinIME.java            # where dictation results are committed to the text field
-└── settings/screens/              # WhisperScreen, DictationBehaviorSettings, ModelCard, UpdateCard
-app/libs/sherpa-onnx-2.0.4.aar     # prebuilt sherpa-onnx (k2-fsa)
-app/src/main/assets/silero_vad.onnx
-app/src/main/res/xml/method_dummy.xml   # the voice input subtype other keyboards see
+app/src/main/java/helium314/keyboard/latin/dictation/
+├── DictationManager.kt           # sessions, shared model loading, callbacks
+├── DictationEngine.kt            # model-neutral stream boundary
+├── DictationModelProvider.kt     # model-neutral loading boundary
+├── StreamingTranscriber.kt       # bounded decoding, partials, endpoints, shutdown
+├── StreamingTranscriptState.kt   # pure partial/segment text state
+├── DictationTextAccumulator.kt   # emitted deltas versus provisional tails
+├── DictationSessionState.kt      # ordered session transitions
+├── DictationEngineUse.kt         # excludes model deletion during engine use
+├── DictationLogExporter.kt       # tag-limited manual warning/error export
+├── DictationLogTags.kt           # central CalmType logcat tags
+├── RecordingState.kt             # idle, loading, recording, finalizing
+├── DictationLanguage.kt          # shared language options for both settings UIs
+├── DictationPrefs.kt             # centralized preference reads and writes
+├── DictationPreferenceMigration.kt # idempotent legacy-key and log migration
+├── AudioRecorder.kt              # 16 kHz mono capture without audio accumulation
+├── TranscriptPostProcessor.kt    # cleanup, punctuation, spacing, capitalization
+├── DictationTextRules.kt         # spoken punctuation and filler vocabulary
+├── MicPressTracker.kt            # tap/hold semantics
+└── nemotron/
+    ├── NemotronEngine.kt         # sherpa-onnx OnlineRecognizer adapter
+    ├── NemotronModelProvider.kt  # provider implementation used by LatinIME
+    ├── NemotronModel.kt          # pinned revision, file sizes, and SHA-256 hashes
+    ├── NemotronModelManager.kt   # resumable download and validation
+    ├── NemotronEngineHolder.kt   # process-local engine cache
+    └── NemotronDownloadManager.kt # Compose download state
 ```
 
-Pure logic (`MicPressTracker`, `TranscriptPostProcessor`, `VoiceCommands`, `ReleaseVersion`,
-`UpdateChecker.parse`) has unit tests in `app/src/test/.../whisper/`. A change there comes with a test.
+`LatinIME.java` supplies the Nemotron provider and inserts segment deltas and provisional text. `DictationEditGuard.kt` protects manual edits. `SuggestionStripView.kt` and `DictationIndicatorDrawable.kt` render the system-colored mic and semantic status dot. `settings/preferences/RestorePath.kt` confines restored ZIP entries to the intended directory and has traversal tests.
 
-## Rules
+Onboarding lives in `settings/WelcomeWizard.kt`, with subtype construction in `OnboardingSubtype.kt` and versioned state in `OnboardingPrefs.kt`. Existing installs through versionCode 10004 are marked as configured during upgrade; new installs receive the Material 3 flow. Secondary Locale reuses HeliBoard subtype extra values and does not change the separate dictation-language preference.
 
-- **One topic per pull request**, with a description of what changes for the user.
-- **Never log dictated text.** `FileLogger` records durations and sizes only. Toasts and logcat lines
-  must not contain what the user said either.
-- **No secrets** in the code or the repository: API keys are typed by the user and stay in the app's
-  private preferences.
-- **Nothing on the network without a reason the user can see.** The app talks to Hugging Face (model),
-  GitHub (updates), and the cloud services the user opted into. Adding another endpoint is a discussion
-  first.
-- **Keep functions and files short** (about 80 lines per function, 400 per file): split rather than
-  grow.
-- **Release notes and strings in English**; translations go through HeliBoard's Weblate for the
-  keyboard strings, and in `res/values-*/strings.xml` for the dictation strings.
+## Repository rules
 
-## Reporting a bug
-
-Open an [issue](https://github.com/david-digitis/WhisperBoard/issues/new/choose) with the app version
-(Settings > About), the phone model and Android version, the engine (local, cloud, auto), and the steps
-to reproduce. For crashes, the keyboard offers to share a crash report at the next start: attach it.
+- Keep commits focused and add tests for pure dictation logic and engine-boundary behavior.
+- Never log dictated text, API keys, or secrets.
+- Keep the local-only feature set: no cloud engines, AI actions, voice orders, background keep-alive, or in-app updater.
+- Preserve GPL, upstream attribution, and third-party model licenses.
+- Update README, this guide, and NOTICE when architecture or models change; delete obsolete files and avoid committing build outputs or scratch documents.
+- `./scripts/release.sh` is the local release entry point and requires a clean tree, non-empty signing properties, authenticated `gh`, and `apksigner`; CI is defined in `.github/workflows/build.yml`.
+- After changing `drawable/ic_launcher_foreground.xml`, run `java scripts/GenerateLauncherIcons.java` from the repository root to regenerate all legacy launcher PNGs with the JDK. Keep the vector and generator shapes in sync; CI reruns the generator and rejects stale PNGs.
+- CI release signing uses four repository Actions secrets: `CALMTYPE_KEYSTORE_BASE64`, `CALMTYPE_KEYSTORE_PASSWORD`, `CALMTYPE_KEY_ALIAS`, and `CALMTYPE_KEY_PASSWORD`. The repository owner must create and maintain them; never commit the keystore or passwords. Complete secrets produce `CalmType-release-signed`; without secrets CI uploads no release artifact because Android cannot install unsigned APKs; partial configuration fails the workflow.
+- Keep legacy preference literals inside the idempotent migration and its tests; legacy log names may also appear in backup exclusions. New code uses `dictation` and `spoken punctuation` terminology.
+- When the model directory changes, update both backup-rule files as well as the model specification and migration.
+- Record architectural and product rationale in [DECISIONS.md](DECISIONS.md); keep README focused on user instructions.

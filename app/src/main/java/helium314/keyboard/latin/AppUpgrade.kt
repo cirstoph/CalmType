@@ -14,6 +14,7 @@ import helium314.keyboard.latin.common.Constants.Subtype.ExtraValue
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.encodeBase36
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.dictation.DictationPreferenceMigration
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsSubtype
@@ -31,6 +32,7 @@ import helium314.keyboard.latin.utils.ScriptUtils.script
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import helium314.keyboard.latin.utils.ToolbarKey
+import helium314.keyboard.latin.utils.addPinnedKey
 import helium314.keyboard.latin.utils.defaultPinnedToolbarPref
 import helium314.keyboard.latin.utils.getResourceSubtypes
 import helium314.keyboard.latin.utils.locale
@@ -39,6 +41,7 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.protectedPrefs
 import helium314.keyboard.latin.utils.upgradeToolbarPrefs
 import helium314.keyboard.latin.utils.writeCustomKeyCodes
+import helium314.keyboard.settings.OnboardingPrefs
 import helium314.keyboard.settings.screens.colorPrefsAndResIds
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -51,6 +54,8 @@ import kotlin.collections.set
 object AppUpgrade {
     fun checkVersionUpgrade(context: Context) {
         val prefs = context.prefs()
+        DictationPreferenceMigration.migrate(prefs)
+        DictationPreferenceMigration.deleteLegacyLogs(context)
         val oldVersion = prefs.getInt(Settings.PREF_VERSION_CODE, 0)
         if (oldVersion == BuildConfig.VERSION_CODE)
             return
@@ -598,8 +603,22 @@ object AppUpgrade {
                     !prefs.getBoolean(Settings.PREF_BIGRAM_PREDICTIONS, Defaults.PREF_BIGRAM_PREDICTIONS))
             }
         }
+        if (oldVersion == 10000) {
+            val enabledSubtypes = prefs.getString(Settings.PREF_ENABLED_SUBTYPES, Defaults.PREF_ENABLED_SUBTYPES)!!
+                .split(Separators.SETS)
+                .filter { it.isNotEmpty() }
+                .toMutableSet()
+            enabledSubtypes.add(Defaults.CALMTYPE_DEFAULT_SUBTYPE)
+            prefs.edit {
+                putString(Settings.PREF_ENABLED_SUBTYPES, enabledSubtypes.sorted().joinToString(Separators.SETS))
+                putString(Settings.PREF_SELECTED_SUBTYPE, Defaults.CALMTYPE_DEFAULT_SUBTYPE)
+            }
+            addPinnedKey(prefs, ToolbarKey.VOICE)
+            SubtypeSettings.reloadEnabledSubtypes(context)
+        }
         upgradeToolbarPrefs(prefs)
         LayoutUtilsCustom.onLayoutFileChanged() // just to be sure
+        OnboardingPrefs.migrateForUpgrade(prefs, oldVersion)
         prefs.edit { putInt(Settings.PREF_VERSION_CODE, BuildConfig.VERSION_CODE) }
     }
 

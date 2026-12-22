@@ -20,6 +20,8 @@ import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.StringUtils
+import helium314.keyboard.latin.dictation.DictationEditGuard
+import helium314.keyboard.latin.dictation.DictationSessionState
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.inputlogic.SpaceState
 import helium314.keyboard.latin.settings.Settings
@@ -41,6 +43,8 @@ import kotlin.streams.asSequence
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [
@@ -56,6 +60,19 @@ class InputLogicTest {
     private val settingsValues get() = Settings.getValues()
     private val inputLogic get() = latinIME.mInputLogic
     private val connection: RichInputConnection get() = inputLogic.mConnection
+    private val editGuard: DictationEditGuard
+        get() = LatinIME::class.java.getDeclaredField("mDictationEditGuard").apply {
+            isAccessible = true
+        }.get(latinIME) as DictationEditGuard
+    private val dictationSessionState: DictationSessionState
+        get() {
+            val manager = LatinIME::class.java.getDeclaredField("mDictationManager").apply {
+                isAccessible = true
+            }.get(latinIME)!!
+            return manager.javaClass.getDeclaredField("sessionState").apply {
+                isAccessible = true
+            }.get(manager) as DictationSessionState
+        }
     private val composerReader = InputLogic::class.java.getDeclaredField("mWordComposer").apply { isAccessible = true }
     private val composer get() = composerReader.get(inputLogic) as WordComposer
     private val spaceStateReader = InputLogic::class.java.getDeclaredField("mSpaceState").apply { isAccessible = true }
@@ -727,6 +744,56 @@ class InputLogicTest {
         assertEquals("test", InputLogic.getInlineEmojiSearchString(",:test"))
         assertEquals(null, InputLogic.getInlineEmojiSearchString(":test\nt"))
         assertEquals("/48", InputLogic.getInlineEmojiSearchString("2606:127.0.0.1::/48")) // do we want this?
+    }
+
+    @Test fun `belated selection update does not latch dictation edit guard`() {
+        reset()
+        setText("hallo")
+        editGuard.onPartial(" hal")
+
+        latinIME.onUpdateSelection(3, 3, 4, 4, -1, -1)
+
+        assertFalse(editGuard.isUserEdit(" hal"))
+    }
+
+    @Test fun `external selection update with partial latches dictation edit guard`() {
+        reset()
+        setText("hallo")
+        editGuard.onPartial(" hal")
+        selectionStart = 3
+        selectionEnd = 3
+
+        latinIME.onUpdateSelection(5, 5, 3, 3, -1, -1)
+
+        assertTrue(editGuard.isUserEdit(" hal"))
+    }
+
+    @Test fun `external selection update while recording latches without partial`() {
+        reset()
+        setText("hallo")
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        selectionStart = 3
+        selectionEnd = 3
+        try {
+            latinIME.onUpdateSelection(5, 5, 3, 3, -1, -1)
+
+            assertTrue(editGuard.isUserEdit(""))
+        } finally {
+            state.reset()
+        }
+    }
+
+    @Test fun `idle external selection update does not latch without partial`() {
+        reset()
+        setText("hallo")
+        selectionStart = 3
+        selectionEnd = 3
+
+        latinIME.onUpdateSelection(5, 5, 3, 3, -1, -1)
+
+        assertFalse(editGuard.isUserEdit(""))
     }
 
     // ------- helper functions ---------

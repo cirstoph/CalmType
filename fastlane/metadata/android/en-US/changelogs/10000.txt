@@ -1,0 +1,5 @@
+* Initial CalmType release
+* Simple keyboard with continuous on-device dictation
+* Green ready and red listening indicators
+* German language defaults and German capitalization fixes
+* No cloud engines, AI actions, background services, or in-app updater

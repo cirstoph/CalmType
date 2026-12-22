@@ -1,0 +1,1 @@
+Diktat-Abläufe stabilisiert, modellneutrale Architektur, geprüfte Modell-Downloads, Datenschutz und Backup-Regeln verbessert.

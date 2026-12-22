@@ -77,7 +77,7 @@ public final class SystemBroadcastReceiver extends BroadcastReceiver {
                 !imm.getInputMethodList().isEmpty();
         final boolean isCurrentImeOfCurrentUser = isInputMethodManagerValidForUserOfThisProcess
                 && UncachedInputMethodManagerUtils.isThisImeCurrent(context, imm);
-        // WhisperBoard: upstream killed its own process here when this IME is not the current one.
+        // CalmType: upstream killed its own process here when this IME is not the current one.
         // Dying inside onReceive makes the system redeliver the broadcast; on HyperOS and One UI
         // that turned every update into a minute of restart loops (hundreds of kills, black
         // settings screen). The memory saved is not worth it, so we only log.

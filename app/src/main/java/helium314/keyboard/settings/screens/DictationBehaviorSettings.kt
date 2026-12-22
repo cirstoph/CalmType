@@ -24,27 +24,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.settings.Defaults
-import helium314.keyboard.latin.settings.Settings
-import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.latin.whisper.MicButtonMode
-import helium314.keyboard.latin.whisper.ModelKeepAliveService
+import helium314.keyboard.latin.dictation.DictationPrefs
+import helium314.keyboard.latin.dictation.MicButtonMode
 
-/** Tap / hold / toggle behaviour of the mic buttons (toolbar and action bar). */
+/** Tap / hold / toggle behaviour of the mic buttons. */
 @Composable
 internal fun MicButtonModeSelector() {
-    val prefs = LocalContext.current.prefs()
+    val prefs = DictationPrefs(LocalContext.current)
     val modes = MicButtonMode.entries
     val labels = listOf(
         stringResource(R.string.dictation_mic_mode_auto),
         stringResource(R.string.dictation_mic_mode_hold),
         stringResource(R.string.dictation_mic_mode_toggle),
     )
-    var selected by remember {
-        mutableStateOf(MicButtonMode.fromPref(prefs.getString(Settings.PREF_MIC_BUTTON_MODE, Defaults.PREF_MIC_BUTTON_MODE)))
-    }
+    var selected by remember { mutableStateOf(prefs.micButtonMode) }
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         SectionTitle(stringResource(R.string.dictation_mic_mode_title))
         Text(
@@ -59,7 +53,7 @@ internal fun MicButtonModeSelector() {
                     selected = selected == mode,
                     onClick = {
                         selected = mode
-                        prefs.edit { putString(Settings.PREF_MIC_BUTTON_MODE, mode.name.lowercase()) }
+                        prefs.micButtonMode = mode
                     },
                     shape = SegmentedButtonDefaults.itemShape(index, modes.size)
                 ) {
@@ -69,10 +63,10 @@ internal fun MicButtonModeSelector() {
         }
         Spacer(Modifier.height(4.dp))
         BoolRow(
-            key = Settings.PREF_DICTATION_LIVE_TEXT,
-            default = Defaults.PREF_DICTATION_LIVE_TEXT,
             title = stringResource(R.string.dictation_live_text_title),
             summary = stringResource(R.string.dictation_live_text_summary),
+            initialChecked = prefs.liveText,
+            onCheckedChange = { prefs.liveText = it },
         )
     }
 }
@@ -80,50 +74,35 @@ internal fun MicButtonModeSelector() {
 /** Spoken punctuation, filler removal and the user's word replacement rules. */
 @Composable
 internal fun TextCleanupSection() {
-    val prefs = LocalContext.current.prefs()
-    var replacements by remember { mutableStateOf(prefs.getString(Settings.PREF_DICTATION_REPLACEMENTS, "") ?: "") }
+    val prefs = DictationPrefs(LocalContext.current)
+    var replacements by remember { mutableStateOf(prefs.replacements) }
 
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         SectionTitle(stringResource(R.string.dictation_cleanup_title))
         BoolRow(
-            key = Settings.PREF_DICTATION_VOICE_COMMANDS,
-            default = Defaults.PREF_DICTATION_VOICE_COMMANDS,
-            title = stringResource(R.string.dictation_voice_commands_title),
-            summary = stringResource(R.string.dictation_voice_commands_summary),
+            title = stringResource(R.string.dictation_spoken_punctuation_title),
+            summary = stringResource(R.string.dictation_spoken_punctuation_summary),
+            initialChecked = prefs.spokenPunctuation,
+            onCheckedChange = { prefs.spokenPunctuation = it },
         )
         BoolRow(
-            key = Settings.PREF_DICTATION_REMOVE_FILLERS,
-            default = Defaults.PREF_DICTATION_REMOVE_FILLERS,
             title = stringResource(R.string.dictation_fillers_title),
             summary = stringResource(R.string.dictation_fillers_summary),
+            initialChecked = prefs.removeFillers,
+            onCheckedChange = { prefs.removeFillers = it },
         )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = replacements,
             onValueChange = {
                 replacements = it
-                prefs.edit { putString(Settings.PREF_DICTATION_REPLACEMENTS, it) }
+                prefs.replacements = it
             },
             label = { Text(stringResource(R.string.dictation_replacements_label)) },
             supportingText = { Text(stringResource(R.string.dictation_replacements_hint)) },
             minLines = 2,
             maxLines = 8,
             modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
-/** Opt-in foreground service that keeps the model in memory while another keyboard is in use. */
-@Composable
-internal fun KeepModelLoadedRow() {
-    val context = LocalContext.current
-    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-        BoolRow(
-            key = Settings.PREF_KEEP_MODEL_LOADED,
-            default = Defaults.PREF_KEEP_MODEL_LOADED,
-            title = stringResource(R.string.dictation_keep_loaded_title),
-            summary = stringResource(R.string.dictation_keep_loaded_summary),
-            onChange = { ModelKeepAliveService.sync(context) },
         )
     }
 }
@@ -135,9 +114,13 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun BoolRow(key: String, default: Boolean, title: String, summary: String, onChange: (Boolean) -> Unit = {}) {
-    val prefs = LocalContext.current.prefs()
-    var checked by remember { mutableStateOf(prefs.getBoolean(key, default)) }
+private fun BoolRow(
+    title: String,
+    summary: String,
+    initialChecked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    var checked by remember { mutableStateOf(initialChecked) }
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -150,8 +133,7 @@ private fun BoolRow(key: String, default: Boolean, title: String, summary: Strin
             checked = checked,
             onCheckedChange = {
                 checked = it
-                prefs.edit { putBoolean(key, it) }
-                onChange(it)
+                onCheckedChange(it)
             }
         )
     }

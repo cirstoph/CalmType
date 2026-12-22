@@ -1,0 +1,1 @@
+Diktat-Lebenszyklus, Recorder-Bereinigung, Auswahlgesten und Modellanzeige korrigiert. Download-Fortschritt effizienter, Textanzeige ohne kurzes Leerblinken und Vibration wieder optional. Die CI prüft Provider-Berechtigungen jetzt in den fertigen APKs.

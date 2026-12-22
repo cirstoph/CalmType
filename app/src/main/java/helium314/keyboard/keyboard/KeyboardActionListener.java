@@ -114,6 +114,9 @@ public interface KeyboardActionListener {
 
     void onMoveDeletePointer(int steps);
     void onUpWithDeletePointerActive();
+    boolean onStartSpaceSelection();
+    boolean onMoveSpaceSelection(int steps);
+    void onEndSpaceSelection();
     void resetMetaState();
 
     KeyboardActionListener EMPTY_LISTENER = new Adapter();
@@ -173,6 +176,12 @@ public interface KeyboardActionListener {
         public void onMoveDeletePointer(int steps) {}
         @Override
         public void onUpWithDeletePointerActive() {}
+        @Override
+        public boolean onStartSpaceSelection() { return false; }
+        @Override
+        public boolean onMoveSpaceSelection(int steps) { return false; }
+        @Override
+        public void onEndSpaceSelection() {}
         @Override
         public void resetMetaState() {}
     }

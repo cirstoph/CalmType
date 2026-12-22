@@ -46,7 +46,7 @@ The dictation manager and transcriber referenced Nemotron directly, while the pa
 
 ### Consequences
 
-Legacy preference literals remain only in `DictationPreferenceMigration` and its tests. State, migration, transcript, and fake-engine decoder tests pass locally. Upgrade and restore behavior still needs a physical-device check with a pre-rename backup.
+Legacy preference literals remain only in `DictationPreferenceMigration` and its tests. State, migration, transcript, and fake-engine decoder tests pass locally. Upgrade and restore behavior still needs a physical-device check with a pre-rename CalmType backup.
 
 ## 2026-12-21: Download integrity, privacy, deletion safety, and CI
 
@@ -119,9 +119,11 @@ The signed 1.0.6 release still showed “App not installed” when WhisperBoard 
 
 Declare the gesture provider as `${applicationId}.provider` and use `BuildConfig.APPLICATION_ID + ".provider"` when creating share URIs. Remove the shared authority string resource. Release therefore uses `app.calmtype.keyboard.provider`, while debug uses `app.calmtype.keyboard.debug.provider`; WhisperBoard retains its own authority. Version 1.0.7 / versionCode 10007 provides the fix as an update with the same release signing key.
 
+Keep `app.calmtype.keyboard` as a separate application and intentionally do not provide an upgrade path from `helium314.keyboard` / WhisperBoard. Existing WhisperBoard users install a second app with separate settings and a fresh model download. `DictationPreferenceMigration` and `deleteObsoleteModels()` only migrate or clean data in CalmType's own app storage from earlier CalmType releases; they do not read or migrate WhisperBoard data.
+
 ### Consequences
 
-A unit test covers the runtime authority and CI checks the merged release and debug manifests for the expected package-specific values and the absence of the legacy collision. This removes the demonstrated installation conflict without changing the signing key or requiring another Base64 setup. Actual installation alongside WhisperBoard and gesture-data sharing still require physical-device verification.
+A unit test covers the runtime authority and CI checks the packaged release and debug APK manifests for the expected package-specific values and the absence of the legacy collision. This removes the demonstrated installation conflict without changing the signing key or requiring another Base64 setup. Actual installation alongside WhisperBoard and gesture-data sharing still require physical-device verification.
 
 ## 2026-12-22: Dictation language menu and launcher cleanup
 
@@ -136,3 +138,123 @@ Replace the segmented language buttons with a dropdown containing Auto, the curr
 ### Consequences
 
 Unit tests cover catalog size and support tiers, legacy preferences, region matching, fallback behavior, and full-locale cleanup rules. CI checks launcher reproducibility and package-specific provider authorities. Dropdown behavior, keyboard-language switching, live text, and installation alongside WhisperBoard still require physical-device verification.
+
+## 2026-12-22: Code review responses
+
+Version 1.0.8 / versionCode 10008 contains these review fixes. Version 1.0.7 was already distributed as a signed CI artifact, so the new build increases `versionCode` to preserve the Android update path.
+
+### Issue #3.2: model load monitor
+
+The review correctly found that `@Synchronized loadEngineInternal()` held the manager monitor during the native model load, allowing main-thread release/cancellation paths to block. `loadModelAsync()` now synchronizes only the shared deferred check/set, and the provider load runs outside that monitor. `NemotronEngineHolder.get()` remains the serialization point for native engine creation. `DictationManagerTest.releaseDoesNotWaitForModelLoadMonitor` holds a fake load open, verifies prompt release, and waits for the engine-use lease to be released; it passes.
+
+### Issue #3.5: rejected recording transition cleanup
+
+The `beginRecording()` failure branch discarded the transcriber but returned without resetting the session or releasing its lease. It now calls `resetState()`, matching the recorder-start failure path. `DictationManagerTest.rejectedRecordingTransitionResetsStateAndLease` forces an invalid transition and verifies both `IDLE` restoration and lease release; it passes.
+
+### Issue #3.3: vertical swipe during space selection
+
+The long-press space-selection branch consumed vertical movement without calling `onVerticalSpaceSwipe`, so the new `move_cursor` default had no effect after a long press. Vertical movement now dispatches the configured vertical action, including the existing one-shot behavior, and updates the gesture origin when consumed. The initial direction is locked for the rest of the gesture so vertical cursor movement cannot later reuse a stale horizontal-selection anchor. `PointerTrackerTest` covers vertical dispatch and direction locking; both tests pass. Actual touch behavior still requires physical-device verification.
+
+### Issue #2.3: model-ready state after view recreation
+
+A model-ready callback received while no suggestion strip existed was dropped, leaving a recreated strip at its default `false` value. `DictationManager` now exposes the provider's current engine state as `isModelReady`, and `LatinIME.updateSuggestionStripView()` pushes that value whenever it attaches a strip. This does not start an extra model load. `DictationManagerTest.modelReadyTracksCurrentProviderEngine` covers loaded, unloaded, and reloaded provider states; it and the focused gesture tests pass. Rotation and theme-change behavior still require physical-device verification.
+
+### Issue #2.4: per-chunk download progress coroutines
+
+Every 64 KiB download buffer previously launched a main-dispatcher coroutine even though the UI displays only integer percentages. `DownloadProgressTracker` now suppresses callbacks within the same displayed percent, reducing a large download to at most 101 progress publications while retaining main-thread Compose updates and the final 100% callback. `DownloadProgressTrackerTest` covers duplicate suppression and final completion; both tests and the previous focused tests pass. Network download and cancellation behavior still require device verification.
+
+### Issue #3.9: packaged provider-authority verification
+
+The CI check depended on AGP-specific merged-manifest task paths and could fail with a missing-file error after a plugin upgrade. It now runs `aapt2 dump xmltree` on the actual release and debug APKs, asserts both package-specific gesture provider authorities, and rejects the legacy shared authority in either package. CI explicitly installs build-tools 35.0.0. The extracted workflow step passes against both locally built APKs, and the workflow YAML parses successfully.
+
+### Issue #3.7: partial signing secrets — intentional behavior, not changed
+
+The reviewer suggested downgrading partial signing configuration to a warning so branch builds continue. That conflicts with the explicit product decision that signing configuration is all four secrets or none and partial configuration fails rather than silently producing an ambiguous artifact. The gate remains unchanged. Local checks with dummy values confirm exit 0 with signing disabled for no secrets, exit 1 for partial configuration, and exit 0 with signing enabled for all four; no real credentials were used.
+
+### Issue #3.8: signed artifacts on branch runs — intended distribution, not changed
+
+The reviewer recommended tag-only signed artifacts because the repository is public. The explicit product decision is instead to distribute update-compatible signed APKs from trusted CI branch runs, so tag-only publication would remove the requested delivery path. A signed APK contains the public certificate, not the private signing key, and downloading it does not enable others to sign different APKs. The accepted risk is that anyone able to access a public run can install its unreleased branch code. The workflow still uploads a release artifact only with all four signing secrets; no private key or unsigned release artifact is published. Changing to tag-only distribution requires a separate product decision.
+
+### Issue #2.1: hidden-view selection updates — false positive, not changed
+
+The review stated that `InputLogic.onUpdateSelection()` had become unconditional. The reviewed head and current source both retain `isInputViewShown() && mInputLogic.onUpdateSelection(...)`; Java short-circuit evaluation therefore preserves the upstream hidden-view gate for input-state side effects and the subsequent shift update. `super.onUpdateSelection()` and the separate dictation edit-guard notification still run while hidden, but the reported InputLogic behavior does not. No code change is needed.
+
+### Issue #2.2: asynchronous selection updates false-latch the edit guard
+
+A selection callback whose new position differed from the expected position latched `DictationEditGuard` even when it was a belated framework echo, and idle callbacks could latch state with no dictation text to protect. The callback now also requires `RichInputConnection.isBelatedExpectedUpdate()` to reject the update as external, and only latches while recording or when a provisional partial exists. Manual typing callbacks are unchanged. Four `InputLogicTest` cases cover belated updates, external movement with a partial, recording without a partial, and idle movement; all 64 tests in the class pass. Cursor-moving apps such as browsers and WhatsApp still require physical-device verification.
+
+### Issue #3.1: legacy WhisperBoard upgrade path — documentation completed
+
+The package split intentionally abandons upgrades from `helium314.keyboard` / WhisperBoard rather than preserving that application ID for another release. The WhisperBoard coexistence section now states that users receive a second app with separate settings and a fresh model download. It also clarifies that preference migration and obsolete-model cleanup are forward-only insurance for CalmType's own app storage and earlier CalmType releases, not a WhisperBoard data migration. No code change is needed for this documentation finding.
+
+### Issue #3.4: IME picker timing during long-press space — intentional behavior documented
+
+The selection commit deliberately added the release-time picker path. A long press now starts a selection session: dragging performs the configured selection/cursor action, while releasing without movement opens the IME picker when `mSpaceForLangChange` is enabled. This keeps selection available despite that setting defaulting to true; restoring the picker during the hold would make selection unreachable unless users disabled it. The behavior is therefore retained and documented here and must be included in the PR description. No code change is needed, but the combined gesture still requires physical-device verification.
+
+### Issue #3.6: vibration default — reverted to opt-in
+
+The change to `PREF_VIBRATE_ON = true` and the versionCode-10000 upgrade write had no recorded product decision and were unrelated to dictation duplication. The default is restored to `false`, and the upgrade no longer forces vibration on; its subtype and mic-pin migrations remain. Existing saved choices are not retroactively rewritten. `DefaultsTest.vibrationIsOptIn`, all 64 `InputLogicTest` tests, and `DictationEditGuardTest` pass.
+
+### Issue #3.10: integrated PR scope — acknowledged without rewriting history
+
+The branch contains several product and engineering topics, so the PR's previously checked one-topic box was inaccurate. The box is now unchecked and the PR explicitly identifies the integrated CalmType scope. The branch and pushed history remain intact because splitting or rewriting them requires an explicit user request; this is a review-scope limitation, not a reason to silently rewrite the branch.
+
+### Issue #3.11: decoder overload cancels the utterance — intentional integrity trade-off
+
+The reviewer suggested dropping the oldest buffered audio or applying back-pressure instead of cancelling. The recorded decision is explicitly to report overload rather than silently lose audio or continue after errors. Dropping buffers would introduce discontinuities into a continuous streaming decoder, and blocking the audio-record callback risks lower-level recorder overruns. The bounded queue therefore remains fail-fast with a user-visible error and stream cleanup. `StreamingTranscriberTest.overloadIsReportedAndDiscardReleasesStream` passes. Whole-utterance cancellation is an accepted UX limitation; changing to lossy degradation requires a separate product decision.
+
+### Issue #3.12: German defaults on non-German installs — intentional, clarified
+
+The reviewer asked for confirmation rather than reporting a defect. German QWERTZ and German dictation are deliberate initial product defaults independent of the Android UI locale; UI text continues to follow the system language. The README now states this explicitly and explains that keyboard language/layout is chosen during onboarding and both keyboard and dictation languages can be changed in Settings. No code change is needed.
+
+### Issue #2.5: editing a provisional partial can duplicate text — accepted limitation
+
+The duplication scenario remains possible: if provisional `hal` is composing and the user types `lo`, the next full segment `hallo welt` can first commit the user's `hallo` and then append `hallo welt`. The guard cannot determine whether the manual edit built on the provisional text or was intended to replace it, so automatically choosing either commit or replacement could destroy user text. This is distinct from the belated-selection fix in issue #2.2 and is accepted as a current limitation rather than hidden by a speculative heuristic. It requires focused physical-device testing and an explicit product decision before changing the commit policy.
+
+### Issue #2.6: hung native decode can retain the engine lease — risk accepted, no unsafe watchdog
+
+A permanently wedged native call can indeed leave the session `FINALIZING` and retain `DictationEngineUse`, blocking deletion and subsequent use. The suggested watchdog must not simply complete `completionSignal` and release the lease: the model-neutral engine interface does not guarantee that concurrent release is safe while native code is still executing. The existing design intentionally completes ownership cleanup only after actual worker termination. `StreamingTranscriberTest.discardDuringBlockedDecodeCompletesAfterCleanup` verifies that behavior and passes. The indefinite-hang risk is documented as accepted for now; rapid cancel/restart/delete and any future watchdog require physical-device and native-safety analysis.
+
+### Issue #2.7: forced recorder cleanup could release during read — fixed
+
+`AudioRecorder.forceCleanup()` could call `stop()` and `release()` from another thread while the record loop was blocked in `read()`, followed by a second release in the loop's `finally`. Cleanup is now named `interruptRecordingThread()` and only interrupts a live thread or clears an already-finished thread reference. `stop()` requests loop termination, and the record thread's `finally` is the sole `AudioRecord.release()` path. `AudioRecorderTest` verifies that timeout cleanup never stops/releases the recorder and that the loop releases exactly once; both tests pass. The vendor-HAL timeout path still requires physical-device verification.
+
+### Minor review: mic indicator colors and drawable allocation — accepted style, not changed
+
+`SuggestionStripView` uses inline semantic status colors and creates a new indicator drawable for each of at most two mic keys when toolbar or dictation state changes. This is not on the audio-buffer or partial-result path, and fresh drawables avoid stale icon/status tint state. The allocation and color style are therefore retained rather than adding cache-invalidation complexity for no demonstrated user benefit.
+
+### Minor review: revised partial could blank the composing text — fixed
+
+When a revised full string no longer started with the committed prefix, `DictationTextAccumulator.partial()` returned an empty string and briefly erased the provisional composing text. It now retains the last valid provisional tail on a mismatch and clears that saved tail when a segment completes or the session resets, without duplicating committed text. `DictationTextAccumulatorTest.revisedContextKeepsLastPartialUntilTheNextSegment` covers the revision and subsequent segment; the accumulator and transcript-state tests pass.
+
+### Minor review: model lookup created directories on read paths — fixed
+
+`NemotronModelManager.getModelDir()` previously called `mkdirs()`, so lookup and deletion could create a directory only to delete it. The getter is now pure, directory creation occurs only in `downloadModel()`, and deletion explicitly treats an already-absent model as success. `NemotronModelManagerTest` covers missing and existing directories; both new tests and the existing model tests pass.
+
+### Minor review: decimal MB display — consistent, not changed
+
+All model-size displays use `NemotronDownloadManager.sizeMB()`, which divides bytes by 1,000,000, and all corresponding labels and README text use decimal MB. The pinned 682,215,356-byte model therefore appears consistently as approximately 682 MB; no MiB value is mixed into the UI. No code change is needed.
+
+### Minor review: `auto` engine language — supported by the pinned model documentation
+
+The exact pinned model revision's [README](https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/raw/ab43d895f5985b1bbab8b6eac8607fcdc05343f3/README.md) explicitly documents per-stream language strings including `auto`. `DictationLanguages.resolve()` preserves that value and `NemotronEngine` passes it to `OnlineStream.setOption("language", ...)`; the existing language tests cover the mapping. No code change is needed, but actual auto-detection accuracy and endpoint behavior still require physical-device verification and are not claimed as tested.
+
+### Minor review: onboarding permission handling — correct, not changed
+
+The step-4 `LaunchedEffect` handles microphone permission already granted when entering the step, while `microphoneLauncher` handles a newly granted activity result; the step-5 effect does not duplicate that permission branch. The step-2 250 ms polling loop is cancelled when its `LaunchedEffect` leaves the step. The current onboarding permission and polling flow is therefore retained without redundant cleanup.
+
+### Minor review: synchronous log export — correct, not changed
+
+`DictationLogExporter.export()` blocks while reading `logcat`, but its only caller runs inside `Dispatchers.IO` in `AboutScreen`. The command is limited to CalmType warning/error tags followed by `*:S`, and `DictationLogExporterTest` verifies that filtering. No dictated-text logging or main-thread regression was found, so no code change is needed.
+
+### Shared review observation: edit-guard query mutated state — API clarified
+
+`DictationEditGuard.isUserEdit()` previously latched `userEdit` despite its query-like name, and `shouldClearProvisionalText()` inherited that side effect. The query is now pure; transcription and partial callbacks explicitly call `checkAndLatchUserEdit()`, while cancellation retains its existing behavior and immediate reset. `DictationEditGuardTest.queryDoesNotLatchUserEdit` covers the distinction, and the guard, manager, and all 64 `InputLogicTest` tests pass.
+
+### Reviews' checked-correct items — revalidated, no further changes
+
+The dummy keyboard subtype remains in `method_dummy.xml`; legacy Whisper literals remain confined to preference/log migration and backup exclusions. Engine-use acquisition and deferred/direct release remain balanced across preload, session, cancellation, and release paths. Backup and device-transfer rules cover current and legacy model directories plus legacy logs on both external and internal roots. `RestorePath` rejects absolute paths, canonical traversal, and sibling-prefix escapes. Space selection retains its no-popup/cursor-swipe precondition, successful-step origin updates, and non-moved release picker. Onboarding migration still skips intro only through versionCode 10004 and leaves new installs in the flow. Focused restore, onboarding, log-export, manager, and pointer-tracker tests pass, and all three related XML files parse with the required exclusions.
+
+### Final verification
+
+All 239 unit tests pass. An initial combined run exposed order-dependent `DictationEngineUse` failures, so the engine-use and manager tests now reset that process-wide singleton before and after each test while retaining their acquire/release assertions. A later combined run passed all tests but the Gradle daemon was killed during lint; the kernel confirmed a cgroup OOM, and the leftover Kotlin daemon was stopped. `lintDebug` then passed separately with 0 errors, 107 existing warnings, 1 hint, and no `IconLauncherShape` entries. `assembleDebug` and `assembleRelease` passed separately with a 1536 MB Gradle heap and in-process Kotlin. The extracted provider workflow step passes against both 1.0.8 APKs; workflow YAML, `scripts/release.sh` syntax, and `git diff --check` also pass. The local 1.0.8 release is unsigned because no signing secrets are configured; no signed 1.0.8 artifact is claimed.

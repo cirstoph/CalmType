@@ -1,0 +1,1 @@
+Fixed dictation lifecycle, recorder cleanup, selection gestures, and the model-ready indicator. Reduced download progress overhead, prevented provisional-text flashes, and restored opt-in vibration. CI now verifies provider authorities in the packaged APKs.

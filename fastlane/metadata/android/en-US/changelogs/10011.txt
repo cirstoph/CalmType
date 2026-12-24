@@ -1,0 +1,1 @@
+Fixed dictation repeating text after backspace, space, or number input. Manual input now stops the current recording immediately and blocks late results. Dictation pauses while typing and restarts after 500 ms without input. Audio after endpoints is still processed without loss.

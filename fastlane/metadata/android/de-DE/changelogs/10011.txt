@@ -1,0 +1,1 @@
+Korrigiert wiederholten Diktattext nach Backspace, Leerzeichen oder Zifferneingabe. Manuelle Eingaben stoppen die aktuelle Aufnahme sofort und blockieren späte Ergebnisse. Das Diktat pausiert während des Tippens und startet nach 500 ms ohne Eingabe neu. Audio nach Endpunkten wird weiterhin ohne Verlust verarbeitet.

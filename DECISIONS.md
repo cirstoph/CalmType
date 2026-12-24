@@ -301,3 +301,26 @@ Version 1.0.10 / versionCode 10010 is a test candidate, not a published release.
 ### Verification
 
 The endpoint regression failed before the chunking fix and passes afterward. A mid-buffer reset regression also verifies that the remaining 640 samples are decoded after a native-stream/transcript reset and that only the fresh generation emits text. The complete suite passes: 248 tests, 0 failures, 0 errors, 0 skipped. `lintDebug` passes with 0 errors, 107 existing warnings, and 1 hint, with no issues in the changed review files. `assembleDebug` and `assembleRelease` pass separately with a 1536 MB Gradle heap and in-process Kotlin; `aapt2` verifies versionCode 10010 and versionName 1.0.10 in both APKs. The local release APK is unsigned, so no signed 1.0.10 artifact is claimed. Physical-device recognition, latency, selection/cancellation, and recorder behavior remain required.
+
+## 2026-12-24: Typing uses a mic-style session pause
+
+### Context
+
+The 1.0.10 test candidate still repeated dictated fragments after backspace, space, and digit input. A code-level regression demonstrated that the previous `resetText()` path could finish and emit old buffered text. Independently resetting text on every key also created a second interaction model beside the microphone session lifecycle. The user chose a mic-style automatic stop/start and clarified that manual typing must not be followed by late dictated text.
+
+### Decision
+
+- Manual input during `RECORDING` synchronously invalidates the session generation, stops the recorder, and discards the transcriber without emitting a final segment. Only the already visible provisional text is committed. The manager enters `PAUSED`, and LatinIME rejects partial callbacks unless recording and final callbacks unless the session can emit text.
+- Further input resets a 500 ms timer. Automatic resume uses the normal `startSession()` path. Manual mic start/cancel cancels the timer. Input during manual `FINALIZING` suppresses late output without automatic resume; input during loading cancels the pending start, and input during an automatic loading resume schedules a fresh pause.
+- Selection changes count as manual input. The original selection remains unchanged during the pause; only a completed segment in a fresh active session may replace it, never a partial result.
+- Remove the separate text generation, `resetText()`, and transcript reset. Session generation is the single stale-callback mechanism. Retain the independent 40 ms endpoint chunking fix.
+- `PAUSED` is yellow; the existing green ready and red recording/finishing indicator semantics remain unchanged. The 500 ms interaction debounce is independent of the acoustic model chunk size. Chunk size is fixed in each ONNX export and is not a runtime slider variable.
+- If the previous engine lease is still busy during automatic resume, retry while auto-paused. Actual model and microphone failures remain visible errors.
+
+### Consequences
+
+Version 1.0.11 / versionCode 10011 supersedes the distributed 1.0.10 test candidate; it is not a public release. Real `AudioRecord` stop/start behavior, rapid typing, selection handling, and vendor-HAL behavior still require physical-device verification.
+
+### Verification
+
+The complete suite passes: 252 tests, 0 failures, 0 errors, 0 skipped. Regressions cover backspace, space, digit input, late partial/final callbacks, selection before and during recording, manual finalizing, manual mic start/cancel, the 500 ms debounce, and retry while the engine lease is busy. `lintDebug` passes with 0 errors, 107 existing warnings, and 1 hint, with no issues in the changed review files. `assembleDebug` and `assembleRelease` pass separately with a 1536 MB Gradle heap and in-process Kotlin; `aapt2` verifies versionCode 10011 and versionName 1.0.11 in both APKs. The local release APK is unsigned, so no signed 1.0.11 artifact is claimed. Physical-device recognition, latency, and recorder restart behavior remain unverified.

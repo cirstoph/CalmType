@@ -747,7 +747,7 @@ class InputLogicTest {
         assertEquals("/48", InputLogic.getInlineEmojiSearchString("2606:127.0.0.1::/48")) // do we want this?
     }
 
-    @Test fun `backspace during dictation restarts partials at cursor`() {
+    @Test fun `backspace during dictation blocks late output until fresh session`() {
         reset()
         setText("")
         val state = dictationSessionState
@@ -760,10 +760,68 @@ class InputLogicTest {
 
             functionalKeyPress(KeyCode.DELETE)
             assertEquals("Ein", text)
+            assertTrue(dictationManager.isAutoPaused())
             dictationManager.onPartialResult?.invoke("zwei")
+            dictationManager.onTranscriptionResult?.invoke("drei")
+            assertEquals("Ein", text)
 
+            assertTrue(state.beginLoading())
+            assertTrue(state.beginRecording())
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            dictationManager.onPartialResult?.invoke("zwei")
             assertEquals("Ein zwei", text)
         } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
+    @Test fun `space and digit during dictation do not repeat late text`() {
+        reset()
+        setText("")
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            dictationManager.onTranscriptionResult?.invoke("Eins zwei drei")
+
+            input(' ')
+            assertEquals("Eins zwei drei ", text)
+            assertTrue(dictationManager.isAutoPaused())
+            dictationManager.onPartialResult?.invoke("vier")
+            dictationManager.onTranscriptionResult?.invoke("vier")
+            assertEquals("Eins zwei drei ", text)
+
+            input('4')
+            assertEquals("Eins zwei drei 4", text)
+            dictationManager.onPartialResult?.invoke("4")
+            dictationManager.onTranscriptionResult?.invoke("4")
+            assertEquals("Eins zwei drei 4", text)
+        } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
+    @Test fun `backspace followed by digit does not repeat dictation or digit`() {
+        reset()
+        setText("")
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            dictationManager.onTranscriptionResult?.invoke("Eins zwei drei")
+
+            functionalKeyPress(KeyCode.DELETE)
+            input('4')
+            assertEquals("Eins zwei dre4", text)
+            dictationManager.onPartialResult?.invoke("dre")
+            dictationManager.onTranscriptionResult?.invoke("4")
+            assertEquals("Eins zwei dre4", text)
+        } finally {
+            dictationManager.cancelRecording()
             state.reset()
         }
     }
@@ -784,11 +842,12 @@ class InputLogicTest {
             dictationManager.onTranscriptionResult?.invoke("besser")
             assertEquals("besser", text)
         } finally {
+            dictationManager.cancelRecording()
             state.reset()
         }
     }
 
-    @Test fun `selection made during dictation is replaced by final segment`() {
+    @Test fun `selection made during dictation is replaced only in the fresh session`() {
         reset()
         setText("das ist alt")
         val state = dictationSessionState
@@ -798,12 +857,19 @@ class InputLogicTest {
             dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
             setCursorPosition(8, text.length)
             dictationManager.onPartialResult?.invoke("neu")
+            dictationManager.onTranscriptionResult?.invoke("neu")
 
             assertEquals("das ist alt", text)
             assertEquals("alt", selectedText)
+            assertTrue(dictationManager.isAutoPaused())
+
+            assertTrue(state.beginLoading())
+            assertTrue(state.beginRecording())
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
             dictationManager.onTranscriptionResult?.invoke("neu")
             assertEquals("das ist neu", text)
         } finally {
+            dictationManager.cancelRecording()
             state.reset()
         }
     }
@@ -823,6 +889,7 @@ class InputLogicTest {
             assertEquals("alter Text", text)
             assertEquals("alter Text", selectedText)
         } finally {
+            dictationManager.cancelRecording()
             state.reset()
         }
     }
@@ -849,7 +916,7 @@ class InputLogicTest {
         assertTrue(editGuard.isUserEdit(" hal"))
     }
 
-    @Test fun `external selection update while recording starts fresh text section`() {
+    @Test fun `external selection update while recording pauses dictation`() {
         reset()
         setText("hallo")
         val state = dictationSessionState
@@ -861,7 +928,9 @@ class InputLogicTest {
             latinIME.onUpdateSelection(5, 5, 3, 3, -1, -1)
 
             assertFalse(editGuard.isUserEdit(""))
+            assertTrue(dictationManager.isAutoPaused())
         } finally {
+            dictationManager.cancelRecording()
             state.reset()
         }
     }

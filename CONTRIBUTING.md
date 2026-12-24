@@ -44,7 +44,7 @@ app/src/main/java/helium314/keyboard/latin/dictation/
     └── NemotronDownloadManager.kt # Compose download state
 ```
 
-`LatinIME.java` supplies the Nemotron provider and inserts segment deltas and provisional text. `DictationEditGuard.kt` protects manual edits. `SuggestionStripView.kt` and `DictationIndicatorDrawable.kt` render the system-colored mic and semantic status dot. `settings/preferences/RestorePath.kt` confines restored ZIP entries to the intended directory and has traversal tests.
+`LatinIME.java` supplies the Nemotron provider and inserts segment deltas and provisional text. `DictationEditGuard.kt` protects manual edits. `DictationManager.kt` uses one session generation for manual and automatic stop/start: manual input invalidates the active session before editing, pauses for 500 ms without further input, and then uses the normal mic start path. `SuggestionStripView.kt` and `DictationIndicatorDrawable.kt` render the system-colored mic and semantic status dot. `settings/preferences/RestorePath.kt` confines restored ZIP entries to the intended directory and has traversal tests.
 
 Onboarding lives in `settings/WelcomeWizard.kt`, with subtype construction in `OnboardingSubtype.kt` and versioned state in `OnboardingPrefs.kt`. Existing installs through versionCode 10004 are marked as configured during upgrade; new installs receive the Material 3 flow. Secondary Locale reuses HeliBoard subtype extra values and does not change the separate dictation-language preference.
 

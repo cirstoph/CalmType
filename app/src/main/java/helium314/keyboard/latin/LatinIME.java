@@ -564,6 +564,7 @@ public class LatinIME extends InputMethodService implements
                 new NemotronModelProvider(this),
                 () -> mRichImm.getCurrentSubtypeLocale());
         mDictationManager.setOnTranscriptionResult(text -> {
+            if (!mDictationManager.canEmitText()) return Unit.INSTANCE;
             if (mDictationReplaceSelection && !mDictationHasOutput) {
                 if (text.isEmpty()) return Unit.INSTANCE;
                 mDictationEditGuard.reset();
@@ -589,6 +590,7 @@ public class LatinIME extends InputMethodService implements
             return Unit.INSTANCE;
         });
         mDictationManager.setOnPartialResult(text -> {
+            if (!mDictationManager.isRecording()) return Unit.INSTANCE;
             if (mDictationReplaceSelection && !mDictationHasOutput) return Unit.INSTANCE;
             final String current = mInputLogic.mConnection.getComposingText();
             if (mDictationAcceptFreshText) {
@@ -1121,15 +1123,11 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void handleDictationUserEdit() {
-        if (mDictationManager != null && mDictationManager.isRecording()) {
-            mDictationReplaceSelection = false;
-            mInputLogic.mConnection.finishComposingText();
-            mDictationManager.restartTextAfterUserEdit();
-            mDictationHasOutput = false;
-            mDictationAcceptFreshText = true;
-            mDictationPrefixDirty = true;
+        if (mDictationManager != null && mDictationManager.hasActiveSession()) {
+            mDictationManager.onUserInput();
             mDictationEditGuard.reset();
         } else {
+            if (mDictationManager != null) mDictationManager.onUserInput();
             mDictationEditGuard.onUserEdit();
         }
     }
@@ -1217,8 +1215,8 @@ public class LatinIME extends InputMethodService implements
                 || newSelEnd != mInputLogic.mConnection.getExpectedSelectionEnd())
                 && !mInputLogic.mConnection.isBelatedExpectedUpdate(oldSelStart, newSelStart, oldSelEnd, newSelEnd,
                 composingSpanStart, composingSpanEnd);
-        if (selectionChangedExternally && ((mDictationManager != null && mDictationManager.isRecording())
-                || mDictationEditGuard.hasPartial())) {
+        if (selectionChangedExternally && ((mDictationManager != null && (mDictationManager.isRecording()
+                || mDictationManager.isAutoPaused())) || mDictationEditGuard.hasPartial())) {
             handleDictationUserEdit();
             if (mDictationManager != null && mDictationManager.isRecording()) {
                 mDictationReplaceSelection = hasDictationSelection();

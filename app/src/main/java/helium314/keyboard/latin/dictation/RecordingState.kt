@@ -6,4 +6,5 @@ enum class RecordingState {
     LOADING,
     RECORDING,
     FINALIZING,
+    PAUSED,
 }

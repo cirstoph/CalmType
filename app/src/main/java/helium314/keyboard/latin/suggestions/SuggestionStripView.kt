@@ -533,7 +533,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val recording = dictationState == helium314.keyboard.latin.dictation.RecordingState.RECORDING
         val finalizing = dictationState == helium314.keyboard.latin.dictation.RecordingState.FINALIZING
         val loading = dictationState == helium314.keyboard.latin.dictation.RecordingState.LOADING
+        val paused = dictationState == helium314.keyboard.latin.dictation.RecordingState.PAUSED
         val (statusColor, label) = when {
+            paused -> "#FFFBC02D".toColorInt() to R.string.dictation_mic_paused
             recording -> "#FFD32F2F".toColorInt() to R.string.dictation_mic_recording
             finalizing -> "#FFD32F2F".toColorInt() to R.string.dictation_mic_processing
             loading -> "#FFFBC02D".toColorInt() to R.string.dictation_mic_loading

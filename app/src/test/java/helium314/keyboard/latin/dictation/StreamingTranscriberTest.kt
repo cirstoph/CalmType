@@ -60,44 +60,6 @@ class StreamingTranscriberTest {
         assertEquals(listOf("eins" to "eins", "eins zwei" to " zwei"), segments)
     }
 
-    @Test fun resetTextDuringBufferKeepsRemainingAudioInFreshGeneration() = runBlocking {
-        val engine = FakeEngine()
-        val started = CountDownLatch(1)
-        val unblock = CountDownLatch(1)
-        val chunkSizes = mutableListOf<Int>()
-        var samplesAfterReset = 0
-        val segments = mutableListOf<Pair<String, String>>()
-        engine.acceptImpl = { samples ->
-            chunkSizes += samples.size
-            if (chunkSizes.size == 1) {
-                started.countDown()
-                unblock.await(5, TimeUnit.SECONDS)
-                DictationStreamUpdate("alt", true)
-            } else {
-                samplesAfterReset += samples.size
-                DictationStreamUpdate("neu", false)
-            }
-        }
-        engine.finishImpl = { "neu" }
-        val transcriber = transcriber(
-            engine,
-            livePartials = false,
-            onSegment = { full, delta -> segments += full to delta },
-        )
-
-        transcriber.feed(FloatArray(1280))
-        assertTrue(started.await(5, TimeUnit.SECONDS))
-        transcriber.resetText()
-        unblock.countDown()
-        transcriber.finish()
-        withTimeout(5_000) { transcriber.completion.await() }
-
-        assertEquals(listOf(640, 640), chunkSizes)
-        assertEquals(1, engine.resetCount)
-        assertEquals(640, samplesAfterReset)
-        assertEquals(listOf("neu" to "neu"), segments)
-    }
-
     @Test fun finishCommitsRemainingTextAndReleasesStream() = runBlocking {
         val engine = FakeEngine()
         val segment = CompletableDeferred<Pair<String, String>>()
@@ -175,66 +137,6 @@ class StreamingTranscriberTest {
         assertTrue(engine.stream.released)
     }
 
-    @Test fun resetTextStartsFreshTranscript() = runBlocking {
-        val engine = FakeEngine()
-        val firstSegment = CompletableDeferred<Unit>()
-        val segments = mutableListOf<Pair<String, String>>()
-        engine.acceptImpl = { DictationStreamUpdate("alt", true) }
-        val transcriber = transcriber(
-            engine,
-            livePartials = false,
-            onSegment = { full, delta ->
-                segments += full to delta
-                if (full == "alt") firstSegment.complete(Unit)
-            },
-        )
-        transcriber.feed(FloatArray(16))
-        withTimeout(5_000) { firstSegment.await() }
-
-        engine.acceptImpl = { DictationStreamUpdate("neu", false) }
-        engine.finishImpl = { "neu" }
-        transcriber.resetText()
-        transcriber.feed(FloatArray(16))
-        transcriber.finish()
-        withTimeout(5_000) { transcriber.completion.await() }
-
-        assertEquals(listOf("alt" to "alt", "neu" to "neu"), segments)
-    }
-
-    @Test fun resetTextRejectsCallbacksFromPreviousGeneration() = runBlocking {
-        val engine = FakeEngine()
-        val started = CountDownLatch(1)
-        val unblock = CountDownLatch(1)
-        val segments = mutableListOf<Pair<String, String>>()
-        var acceptCalls = 0
-        engine.acceptImpl = {
-            acceptCalls++
-            if (acceptCalls == 1) {
-                started.countDown()
-                unblock.await(5, TimeUnit.SECONDS)
-                DictationStreamUpdate("alt", true)
-            } else {
-                DictationStreamUpdate("neu", false)
-            }
-        }
-        engine.finishImpl = { "neu" }
-        val transcriber = transcriber(
-            engine,
-            livePartials = false,
-            onSegment = { full, delta -> segments += full to delta },
-        )
-        transcriber.feed(FloatArray(16))
-        assertTrue(started.await(5, TimeUnit.SECONDS))
-
-        transcriber.resetText()
-        transcriber.feed(FloatArray(16))
-        unblock.countDown()
-        transcriber.finish()
-        withTimeout(5_000) { transcriber.completion.await() }
-
-        assertEquals(listOf("neu" to "neu"), segments)
-    }
-
     private fun transcriber(
         engine: FakeEngine,
         livePartials: Boolean = true,
@@ -246,8 +148,8 @@ class StreamingTranscriberTest {
         livePartials = livePartials,
         language = "de",
         postProcess = { it },
-        onSegment = { full, delta, _ -> onSegment(full, delta) },
-        onPartial = { text, _ -> onPartial(text) },
+        onSegment = onSegment,
+        onPartial = onPartial,
         onError = onError,
     )
 

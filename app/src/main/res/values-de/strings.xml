@@ -484,6 +484,7 @@
     <string name="dictation_mic_recording">Zuhören und transkribieren</string>
     <string name="dictation_mic_processing">Diktat wird abgeschlossen</string>
     <string name="dictation_mic_loading">Diktatmodell wird geladen</string>
+    <string name="dictation_mic_paused">Diktat während der Eingabe pausiert</string>
     <string name="dictation_mic_not_ready">Diktatmodell nicht geladen</string>
     <string name="dictation_live_text_title">Live-Text während des Sprechens</string>
     <string name="dictation_live_text_summary">Zeigt während des Sprechens vorläufigen Text am Cursor. Beim Stoppen bleibt der sichtbare Text erhalten; es wird keine zusätzliche Erkennung gestartet.</string>

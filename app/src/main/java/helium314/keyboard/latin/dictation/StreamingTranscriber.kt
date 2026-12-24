@@ -12,6 +12,7 @@ import kotlinx.coroutines.Deferred
 private const val TAG = DictationLogTags.TRANSCRIBER
 private const val PARTIAL_INTERVAL_MS = 250L
 private const val MAX_PENDING_AUDIO_BUFFERS = 32
+private const val DECODE_CHUNK_SAMPLES = 16_000 * 40 / 1_000
 
 enum class StreamingError {
     DECODE,
@@ -23,8 +24,8 @@ class StreamingTranscriber(
     private val livePartials: Boolean,
     private val language: String,
     postProcess: (String) -> String,
-    private val onSegment: (String, String) -> Unit,
-    private val onPartial: (String) -> Unit,
+    private val onSegment: (String, String, Long) -> Unit,
+    private val onPartial: (String, Long) -> Unit,
     private val onError: (StreamingError) -> Unit,
 ) {
     private val executor = ThreadPoolExecutor(
@@ -39,11 +40,13 @@ class StreamingTranscriber(
     private val transcript = StreamingTranscriptState(language, postProcess)
     private val completionSignal = CompletableDeferred<Unit>()
     private var stream: DictationStream? = null
+    private var appliedTextGeneration = 0L
     private var lastPartialAt = 0L
     private var lastPartialText = ""
     @Volatile private var finished = false
     @Volatile private var discarded = false
     @Volatile private var failed = false
+    @Volatile private var textGeneration = 0L
 
     val completion: Deferred<Unit> get() = completionSignal
 
@@ -54,19 +57,8 @@ class StreamingTranscriber(
             if (discarded || failed) return@submit
             try {
                 val current = stream ?: client.createStream(language).also { stream = it }
-                val update = client.acceptWaveform(current, samples)
-                if (discarded || failed) return@submit
-                if (update.isEndpoint) {
-                    try {
-                        commit(update.text)
-                    } finally {
-                        client.reset(current)
-                        lastPartialAt = 0L
-                        lastPartialText = ""
-                    }
-                } else if (livePartials && !finished) {
-                    emitPartial(update.text)
-                }
+                resetTextIfNeeded(current)
+                decode(current, samples)
             } catch (e: Exception) {
                 Log.w(TAG, "Stream decode failed", e)
                 if (!failed) {
@@ -81,18 +73,68 @@ class StreamingTranscriber(
         }
     }
 
-    private fun emitPartial(rawText: String) {
+    private fun decode(current: DictationStream, samples: FloatArray) {
+        var offset = 0
+        while (offset < samples.size && !discarded && !failed) {
+            resetTextIfNeeded(current)
+            val generation = textGeneration
+            val end = minOf(offset + DECODE_CHUNK_SAMPLES, samples.size)
+            val update = client.acceptWaveform(current, samples.copyOfRange(offset, end))
+            offset = end
+            if (discarded || failed) return
+            if (generation != textGeneration) continue
+            if (update.isEndpoint) {
+                try {
+                    commit(update.text, generation)
+                } finally {
+                    client.reset(current)
+                    lastPartialAt = 0L
+                    lastPartialText = ""
+                }
+            } else if (livePartials && !finished) {
+                emitPartial(update.text, generation)
+            }
+        }
+    }
+
+    private fun resetTextIfNeeded(current: DictationStream?) {
+        val generation = textGeneration
+        if (generation == appliedTextGeneration || discarded || failed) return
+        transcript.reset()
+        lastPartialAt = 0L
+        lastPartialText = ""
+        if (current != null) client.reset(current)
+        appliedTextGeneration = generation
+    }
+
+    private fun emitPartial(rawText: String, generation: Long) {
+        if (generation != textGeneration) return
         val fullText = transcript.partial(rawText)
         val now = System.currentTimeMillis()
         if (fullText == lastPartialText || now - lastPartialAt < PARTIAL_INTERVAL_MS) return
         lastPartialAt = now
         lastPartialText = fullText
-        onPartial(fullText)
+        if (generation == textGeneration) onPartial(fullText, generation)
     }
 
-    private fun commit(rawText: String) {
+    private fun commit(rawText: String, generation: Long) {
+        if (generation != textGeneration) return
         val segment = transcript.completeSegment(rawText) ?: return
-        onSegment(segment.fullText, segment.delta)
+        if (generation == textGeneration) onSegment(segment.fullText, segment.delta, generation)
+    }
+
+    @Synchronized
+    fun resetText() {
+        if (finished || discarded || failed) return
+        val generation = ++textGeneration
+        val accepted = submit {
+            if (generation != textGeneration || discarded || failed) return@submit
+            resetTextIfNeeded(stream)
+        }
+        if (!accepted && !finished && !discarded && !failed) {
+            failed = true
+            onError(StreamingError.OVERLOAD)
+        }
     }
 
     fun finish() {
@@ -121,8 +163,9 @@ class StreamingTranscriber(
             if (!discarded && !failed) {
                 val current = stream
                 if (current != null) {
+                    resetTextIfNeeded(current)
                     val rawText = client.finish(current)
-                    if (!discarded && !failed) commit(rawText)
+                    if (!discarded && !failed) commit(rawText, textGeneration)
                 }
             }
         } catch (e: Exception) {

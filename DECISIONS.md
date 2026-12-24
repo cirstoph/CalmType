@@ -279,3 +279,25 @@ Version 1.0.9 / versionCode 10009 carries the new identity. The new SVG source i
 ### Verification
 
 All 239 unit tests pass. `lintDebug` reports 0 errors, 107 existing warnings, and 1 hint; `assembleDebug` and `assembleRelease` pass separately. Launcher generation is byte-for-byte idempotent, both generated shapes were image-inspected, and `aapt2` verified version 10009 plus the adaptive/monochrome layers and all color configurations in the packaged APKs. Actual Material and launcher appearance still requires physical-device verification.
+
+## 2026-12-24: Dictation audio continuity and explicit edit/selection behavior
+
+### Context
+
+Public 1.0.9 could lose the beginning of a phrase after a pause. Typing or deleting while the microphone stayed active could suppress the next partial or replace the manually edited composing word. The previous Issue #2.5 decision accepted edit-during-partial duplication as a limitation; the user has now explicitly chosen fresh-section behavior and safe selection replacement instead.
+
+### Decision
+
+- Split each recorder buffer into 40 ms / 640-sample decode chunks. An endpoint resets the decoder for the next chunk instead of discarding the unprocessed remainder of the current recorder buffer.
+- Tag decoder callbacks with a text generation. Resetting text increments the generation; the decoder applies transcript and native-stream resets at the next chunk boundary, with a queued reset when idle. Remaining audio in the current buffer continues in the fresh generation, and stale callbacks cannot contaminate it.
+- After typing, deletion, a batch edit, or an external cursor/selection change during recording, finish the visible provisional text and start a fresh dictation section at the cursor. The first fresh output finishes the manual composing region so the edited word is preserved.
+- This supersedes the former Issue #2.5 accepted limitation. Selection partials are intentionally suppressed. Only a completed non-blank segment replaces the selection; cancelling before that segment preserves the original selected text. Selection made after recording starts follows the same rule.
+- Keep the existing German language, 560 ms chunk, greedy decoding, endpoint, and two-thread defaults. Their accuracy/latency/CPU trade-offs require device benchmarks before change; no beam-search or larger-chunk default is claimed.
+
+### Consequences
+
+Version 1.0.10 / versionCode 10010 is a test candidate, not a published release. Selection replacement is intentionally destructive only for a completed segment. Actual recognition quality, latency, recorder behavior, and cancellation on a physical device remain unverified.
+
+### Verification
+
+The endpoint regression failed before the chunking fix and passes afterward. A mid-buffer reset regression also verifies that the remaining 640 samples are decoded after a native-stream/transcript reset and that only the fresh generation emits text. The complete suite passes: 248 tests, 0 failures, 0 errors, 0 skipped. `lintDebug` passes with 0 errors, 107 existing warnings, and 1 hint, with no issues in the changed review files. `assembleDebug` and `assembleRelease` pass separately with a 1536 MB Gradle heap and in-process Kotlin; `aapt2` verifies versionCode 10010 and versionName 1.0.10 in both APKs. The local release APK is unsigned, so no signed 1.0.10 artifact is claimed. Physical-device recognition, latency, selection/cancellation, and recorder behavior remain required.

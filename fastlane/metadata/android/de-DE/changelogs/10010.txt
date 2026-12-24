@@ -1,0 +1,1 @@
+Zuverlässigeres Diktat nach Pausen und manuellen Eingaben. Audio nach einem Endpunkt geht nicht mehr verloren. Tippen oder Löschen beginnt einen neuen Diktatabschnitt am Cursor. Fertige Segmente können markierten Text ersetzen; Zwischenstände und Abbruch erhalten die ursprüngliche Markierung.

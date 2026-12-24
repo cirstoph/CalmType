@@ -11,7 +11,7 @@ CalmType is a focused HeliBoard keyboard with private, on-device dictation. Nemo
 3. Follow the onboarding to choose language and layout, an optional second language for multilingual suggestions, microphone access, and the **Nemotron 3.5 Streaming** download (about 682 MB, once; Wi-Fi recommended). You can skip the download and use **Settings → Dictation** later. Dictation language is configured separately.
 4. Tap the mic to start or stop dictation, or hold it while speaking.
 
-Provisional text appears at the cursor while speaking. You can type between phrases; CalmType protects your edits and resumes at the cursor. Interrupted model downloads resume automatically. Recording stops after three minutes.
+Provisional text appears at the cursor while speaking. When you type or delete while dictation is active, the visible provisional text is finished and the next dictation starts a fresh section at the cursor. If text is selected, partial results leave the selection unchanged; a completed dictation segment replaces it. Cancel before a completed segment to keep the original selected text. Interrupted model downloads resume automatically. Recording stops after three minutes.
 
 **Mic indicator:** yellow = model unavailable or loading, green = ready, red = listening or finishing the current stream.
 

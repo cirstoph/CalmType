@@ -1,0 +1,1 @@
+Improved dictation reliability after pauses and manual edits. Audio after an endpoint is no longer discarded. Typing or deleting starts a fresh dictation section at the cursor. Completed segments can replace selected text; partial results and cancellation preserve the original selection.

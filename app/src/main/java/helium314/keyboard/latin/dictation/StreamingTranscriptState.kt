@@ -9,6 +9,10 @@ internal class StreamingTranscriptState(
 ) {
     private var committed = ""
 
+    fun reset() {
+        committed = ""
+    }
+
     fun partial(rawText: String): String =
         TranscriptPostProcessor.joinSegments(committed, postProcess(rawText), language)
 

@@ -30,6 +30,7 @@ class DictationManager(
     private val keyboardLocale: () -> Locale,
 ) {
     private var generation = 0L
+    private var textGeneration = 0L
     private val engine: DictationEngine? get() = modelProvider.peekEngine()
     private var streaming: StreamingTranscriber? = null
     private val recorder = AudioRecorder()
@@ -112,6 +113,7 @@ class DictationManager(
         }
         generation++
         val session = generation
+        textGeneration = 0L
         textAccumulator.reset()
         onStateChanged?.invoke(RecordingState.LOADING)
 
@@ -163,6 +165,13 @@ class DictationManager(
 
     fun refreshModelState() = preloadModel()
 
+    fun restartTextAfterUserEdit() {
+        if (!isRecording) return
+        textGeneration++
+        textAccumulator.reset()
+        streaming?.resetText()
+    }
+
     @Synchronized
     private fun loadModelAsync(): CompletableDeferred<Boolean> {
         engine?.let { return CompletableDeferred(true) }
@@ -204,18 +213,21 @@ class DictationManager(
             liveText,
             sessionLanguage,
             postProcess = { raw -> TranscriptPostProcessor.process(raw, sessionLanguage, sessionPostProcessOptions) },
-            onSegment = { fullText, delta ->
+            onSegment = { fullText, delta, callbackGeneration ->
                 scope.launch {
-                    if (session == generation &&
+                    if (session == generation && callbackGeneration == textGeneration &&
+                        streaming === transcriber &&
                         (sessionState.current == RecordingState.RECORDING || sessionState.current == RecordingState.FINALIZING)
                     ) {
                         emitSegment(fullText, delta)
                     }
                 }
             },
-            onPartial = { fullText ->
+            onPartial = { fullText, callbackGeneration ->
                 scope.launch {
-                    if (streaming === transcriber && session == generation && isRecording) {
+                    if (streaming === transcriber && session == generation &&
+                        callbackGeneration == textGeneration && isRecording
+                    ) {
                         emitPartial(fullText)
                     }
                 }

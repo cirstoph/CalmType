@@ -7,6 +7,8 @@ import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import kotlin.test.AfterTest
@@ -86,6 +88,37 @@ class DictationManagerTest {
             assertEquals(RecordingState.IDLE, state.current)
             assertEquals(true, DictationEngineUse.runIfIdle { true })
         } finally {
+            manager.release()
+        }
+    }
+
+    @Test fun userEditRestartsTextGenerationAndTranscriber() {
+        val manager = newManager(FakeModelProvider())
+        val state = DictationManager::class.java.getDeclaredField("sessionState").apply {
+            isAccessible = true
+        }.get(manager) as DictationSessionState
+        state.beginLoading()
+        state.beginRecording()
+        val streamingField = DictationManager::class.java.getDeclaredField("streaming").apply {
+            isAccessible = true
+        }
+        val transcriber = mock(StreamingTranscriber::class.java)
+        streamingField.set(manager, transcriber)
+        val accumulator = DictationManager::class.java.getDeclaredField("textAccumulator").apply {
+            isAccessible = true
+        }.get(manager) as DictationTextAccumulator
+        accumulator.segment("alt", "")
+
+        try {
+            manager.restartTextAfterUserEdit()
+
+            verify(transcriber).resetText()
+            assertEquals(1L, DictationManager::class.java.getDeclaredField("textGeneration").apply {
+                isAccessible = true
+            }.getLong(manager))
+            assertEquals("neu", accumulator.partial("neu"))
+        } finally {
+            streamingField.set(manager, null)
             manager.release()
         }
     }

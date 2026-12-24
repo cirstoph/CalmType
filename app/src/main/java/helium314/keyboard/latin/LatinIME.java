@@ -188,7 +188,10 @@ public class LatinIME extends InputMethodService implements
     private DictationManager mDictationManager;
     /** " " when the dictation lands right after a word, so it does not stick to it. */
     private String mDictationPrefix = "";
+    private boolean mDictationPrefixDirty = true;
     private boolean mDictationHasOutput = false;
+    private boolean mDictationReplaceSelection = false;
+    private boolean mDictationAcceptFreshText = false;
     private final DictationEditGuard mDictationEditGuard = new DictationEditGuard();
 
     public static final class UIHandler extends LeakGuardHandlerWrapper<LatinIME> {
@@ -561,10 +564,23 @@ public class LatinIME extends InputMethodService implements
                 new NemotronModelProvider(this),
                 () -> mRichImm.getCurrentSubtypeLocale());
         mDictationManager.setOnTranscriptionResult(text -> {
+            if (mDictationReplaceSelection && !mDictationHasOutput) {
+                if (text.isEmpty()) return Unit.INSTANCE;
+                mDictationEditGuard.reset();
+                mDictationReplaceSelection = false;
+                mDictationAcceptFreshText = false;
+                mDictationHasOutput = true;
+                mDictationPrefixDirty = false;
+                mInputLogic.mConnection.commitText(text, 1);
+                return Unit.INSTANCE;
+            }
             final String current = mInputLogic.mConnection.getComposingText();
-            if (mDictationEditGuard.checkAndLatchUserEdit(current)) {
+            if (mDictationAcceptFreshText) {
                 mInputLogic.mConnection.finishComposingText();
-                if (!mDictationHasOutput) mDictationPrefix = dictationPrefix();
+                mDictationEditGuard.reset();
+                mDictationAcceptFreshText = false;
+            } else if (mDictationEditGuard.checkAndLatchUserEdit(current)) {
+                mInputLogic.mConnection.finishComposingText();
             }
             mDictationEditGuard.reset();
             final String typed = withDictationPrefix(text);
@@ -573,8 +589,13 @@ public class LatinIME extends InputMethodService implements
             return Unit.INSTANCE;
         });
         mDictationManager.setOnPartialResult(text -> {
+            if (mDictationReplaceSelection && !mDictationHasOutput) return Unit.INSTANCE;
             final String current = mInputLogic.mConnection.getComposingText();
-            if (mDictationEditGuard.checkAndLatchUserEdit(current)) return Unit.INSTANCE;
+            if (mDictationAcceptFreshText) {
+                mInputLogic.mConnection.finishComposingText();
+                mDictationEditGuard.reset();
+                mDictationAcceptFreshText = false;
+            } else if (mDictationEditGuard.checkAndLatchUserEdit(current)) return Unit.INSTANCE;
             final String typed = withDictationPrefix(text);
             mDictationEditGuard.onPartial(typed);
             mInputLogic.mConnection.setComposingText(typed, 1);
@@ -586,11 +607,17 @@ public class LatinIME extends InputMethodService implements
                 mInputLogic.mConnection.commitText("", 1);
             }
             mDictationEditGuard.reset();
+            mDictationReplaceSelection = false;
+            mDictationAcceptFreshText = false;
+            mDictationPrefixDirty = true;
             return Unit.INSTANCE;
         });
         mDictationManager.setOnRecordingFinished(() -> {
             mInputLogic.mConnection.finishComposingText();
             mDictationEditGuard.reset();
+            mDictationReplaceSelection = false;
+            mDictationAcceptFreshText = false;
+            mDictationPrefixDirty = true;
             return Unit.INSTANCE;
         });
         mDictationManager.setOnModelMissing(() -> {
@@ -611,9 +638,11 @@ public class LatinIME extends InputMethodService implements
         mDictationManager.setOnStateChanged(state -> {
             if (state == RecordingState.RECORDING) {
                 // a word the user was typing must not be overwritten by the dictated text
+                mDictationReplaceSelection = hasDictationSelection();
                 mInputLogic.mConnection.finishComposingText();
-                mDictationPrefix = dictationPrefix();
+                mDictationPrefixDirty = true;
                 mDictationHasOutput = false;
+                mDictationAcceptFreshText = true;
                 mDictationEditGuard.reset();
             }
             if (mSuggestionStripView != null) {
@@ -1079,7 +1108,30 @@ public class LatinIME extends InputMethodService implements
 
     private String withDictationPrefix(final String text) {
         if (text.isEmpty() || mDictationHasOutput) return text;
+        if (mDictationPrefixDirty) {
+            mDictationPrefix = dictationPrefix();
+            mDictationPrefixDirty = false;
+        }
         return mDictationPrefix + text;
+    }
+
+    private boolean hasDictationSelection() {
+        final CharSequence selected = mInputLogic.mConnection.getSelectedText(0);
+        return selected != null && selected.length() > 0;
+    }
+
+    private void handleDictationUserEdit() {
+        if (mDictationManager != null && mDictationManager.isRecording()) {
+            mDictationReplaceSelection = false;
+            mInputLogic.mConnection.finishComposingText();
+            mDictationManager.restartTextAfterUserEdit();
+            mDictationHasOutput = false;
+            mDictationAcceptFreshText = true;
+            mDictationPrefixDirty = true;
+            mDictationEditGuard.reset();
+        } else {
+            mDictationEditGuard.onUserEdit();
+        }
     }
 
     /** A space when the cursor sits right after a word or a closing sign; nothing after whitespace, an opening bracket or in an empty field. */
@@ -1167,7 +1219,10 @@ public class LatinIME extends InputMethodService implements
                 composingSpanStart, composingSpanEnd);
         if (selectionChangedExternally && ((mDictationManager != null && mDictationManager.isRecording())
                 || mDictationEditGuard.hasPartial())) {
-            mDictationEditGuard.onUserEdit();
+            handleDictationUserEdit();
+            if (mDictationManager != null && mDictationManager.isRecording()) {
+                mDictationReplaceSelection = hasDictationSelection();
+            }
         }
         final boolean userChangedSelection = isInputViewShown()
                 && mInputLogic.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
@@ -1517,7 +1572,7 @@ public class LatinIME extends InputMethodService implements
             }
             return;
         }
-        mDictationEditGuard.onUserEdit();
+        handleDictationUserEdit();
         final InputTransaction completeInputTransaction =
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event,
                         mKeyboardSwitcher.getKeyboardShiftMode(),
@@ -1527,7 +1582,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onTextInput(final String rawText) {
-        mDictationEditGuard.onUserEdit();
+        handleDictationUserEdit();
         // TODO: have the keyboard pass the correct key code when we need it.
         final Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);
         final InputTransaction completeInputTransaction =
@@ -1539,7 +1594,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onStartBatchInput() {
-        mDictationEditGuard.onUserEdit();
+        handleDictationUserEdit();
         mInputLogic.onStartBatchInput(mSettings.getCurrent(), mKeyboardSwitcher, mHandler);
         mGestureConsumer.onGestureStarted(mRichImm.getCurrentSubtypeLocale(), mKeyboardSwitcher.getKeyboard());
     }

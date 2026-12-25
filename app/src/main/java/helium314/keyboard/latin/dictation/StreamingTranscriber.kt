@@ -12,6 +12,7 @@ import kotlinx.coroutines.Deferred
 private const val TAG = DictationLogTags.TRANSCRIBER
 private const val PARTIAL_INTERVAL_MS = 250L
 private const val MAX_PENDING_AUDIO_BUFFERS = 32
+private const val DECODE_CHUNK_SAMPLES = 16_000 * 40 / 1_000
 
 enum class StreamingError {
     DECODE,
@@ -54,19 +55,7 @@ class StreamingTranscriber(
             if (discarded || failed) return@submit
             try {
                 val current = stream ?: client.createStream(language).also { stream = it }
-                val update = client.acceptWaveform(current, samples)
-                if (discarded || failed) return@submit
-                if (update.isEndpoint) {
-                    try {
-                        commit(update.text)
-                    } finally {
-                        client.reset(current)
-                        lastPartialAt = 0L
-                        lastPartialText = ""
-                    }
-                } else if (livePartials && !finished) {
-                    emitPartial(update.text)
-                }
+                decode(current, samples)
             } catch (e: Exception) {
                 Log.w(TAG, "Stream decode failed", e)
                 if (!failed) {
@@ -78,6 +67,27 @@ class StreamingTranscriber(
         if (!accepted && !finished && !discarded && !failed) {
             failed = true
             onError(StreamingError.OVERLOAD)
+        }
+    }
+
+    private fun decode(current: DictationStream, samples: FloatArray) {
+        var offset = 0
+        while (offset < samples.size && !discarded && !failed) {
+            val end = minOf(offset + DECODE_CHUNK_SAMPLES, samples.size)
+            val update = client.acceptWaveform(current, samples.copyOfRange(offset, end))
+            offset = end
+            if (discarded || failed) return
+            if (update.isEndpoint) {
+                try {
+                    commit(update.text)
+                } finally {
+                    client.reset(current)
+                    lastPartialAt = 0L
+                    lastPartialText = ""
+                }
+            } else if (livePartials && !finished) {
+                emitPartial(update.text)
+            }
         }
     }
 

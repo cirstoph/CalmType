@@ -54,7 +54,9 @@ object TranscriptPostProcessor {
         val preserveCapital = SENTENCE_END.containsMatchIn(done) ||
             DictationTextRules.baseLanguage(language) == "de"
         val glued = if (preserveCapital) next else lowercaseFirstWord(next)
-        return if (done.endsWith('\n')) done + glued else "$done $glued"
+        val joinsDirectly = done.endsWith('\n') ||
+            glued.firstOrNull()?.let { it in ".,;:!?…)" } == true
+        return if (joinsDirectly) done + glued else "$done $glued"
     }
 
     private fun lowercaseFirstWord(text: String): String {

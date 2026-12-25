@@ -11,9 +11,11 @@ CalmType is a focused HeliBoard keyboard with private, on-device dictation. Nemo
 3. Follow the onboarding to choose language and layout, an optional second language for multilingual suggestions, microphone access, and the **Nemotron 3.5 Streaming** download (about 682 MB, once; Wi-Fi recommended). You can skip the download and use **Settings → Dictation** later. Dictation language is configured separately.
 4. Tap the mic to start or stop dictation, or hold it while speaking.
 
-Provisional text appears at the cursor while speaking. You can type between phrases; CalmType protects your edits and resumes at the cursor. Interrupted model downloads resume automatically. Recording stops after three minutes.
+Provisional text appears at the cursor while speaking. Manual input immediately pauses dictation and blocks late partial and final results, so typing never gets dictated text appended. The visible provisional text remains. After 500 ms without further input, a new recording starts at the cursor. Selection changes also pause dictation. Partial results never replace a selection; a completed segment in the active session can replace it, while cancelling preserves the original selected text. Interrupted model downloads resume automatically. Recording stops after three minutes.
 
-**Mic indicator:** yellow = model unavailable or loading, green = ready, red = listening or finishing the current stream.
+**Mic indicator:** yellow = model unavailable/loading or typing pause, green = ready, red = listening or finishing the current stream.
+
+**Punctuation:** Nemotron provides punctuation and capitalization natively. CalmType preserves sentence-final marks across endpoint resets and attaches them to the previous segment. Recognition quality depends on audio and model; spoken commands must be recognized as the exact command words.
 
 **Dictation language:** choose Auto, the current keyboard language, or a fixed locale. 32 locales are ready to use; 8 adaptation-ready locales are shown but disabled because they require model fine-tuning. If the keyboard locale is unavailable, Auto is used.
 

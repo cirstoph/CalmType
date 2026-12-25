@@ -20,6 +20,11 @@ private const val TAG = DictationLogTags.ENGINE
 private const val SAMPLE_RATE = 16000
 private const val NUM_THREADS = 2
 
+internal fun configureNemotron(language: String, setOption: (String, String) -> Unit) {
+    setOption("language", language)
+    setOption("keep_leading_punct", "1")
+}
+
 class NemotronEngine(modelDir: File) : DictationEngine {
     private val recognizer: OnlineRecognizer
 
@@ -55,7 +60,7 @@ class NemotronEngine(modelDir: File) : DictationEngine {
     override fun createStream(language: String): DictationStream {
         val stream = recognizer.createStream()
         try {
-            stream.setOption("language", language)
+            configureNemotron(language, stream::setOption)
             return NemotronStream(stream)
         } catch (e: Exception) {
             runCatching { stream.release() }

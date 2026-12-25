@@ -1,0 +1,1 @@
+Bewahrt Nemotrons native Satzzeichen über Endpoint-Resets hinweg, indem keep_leading_punct aktiviert und führende Satzzeichen an das vorherige Segment angehängt werden. Ein zusätzliches Punctuation-Modell ist nicht erforderlich.

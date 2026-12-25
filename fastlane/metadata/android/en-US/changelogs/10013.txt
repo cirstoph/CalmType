@@ -1,0 +1,1 @@
+Preserved Nemotron's native sentence-final punctuation across endpoint resets by enabling keep_leading_punct and attaching leading punctuation to the previous segment. No additional punctuation model is required.

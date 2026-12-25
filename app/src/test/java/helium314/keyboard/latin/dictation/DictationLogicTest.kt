@@ -183,6 +183,13 @@ class SegmentJoinTest {
         assertEquals("déjà 3 fois", TranscriptPostProcessor.joinSegments("déjà", "3 fois"))
     }
 
+    @Test fun leadingPunctuationStaysAttachedToPreviousSegment() {
+        assertEquals("Erster Satz. Zweiter Satz",
+            TranscriptPostProcessor.joinSegments("Erster Satz", ". Zweiter Satz", "de"))
+        assertEquals("Ja, nein", TranscriptPostProcessor.joinSegments("Ja", ", nein", "de"))
+        assertEquals("Was? Ja", TranscriptPostProcessor.joinSegments("Was", "? Ja", "de"))
+    }
+
     @Test fun germanNounsKeepTheirCapital() {
         assertEquals("das Haus ist alt", TranscriptPostProcessor.joinSegments("das", "Haus ist alt", "de"))
         assertEquals("Das Haus", TranscriptPostProcessor.joinSegments("Das", "Haus", "de"))

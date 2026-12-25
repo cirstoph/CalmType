@@ -279,3 +279,84 @@ Version 1.0.9 / versionCode 10009 carries the new identity. The new SVG source i
 ### Verification
 
 All 239 unit tests pass. `lintDebug` reports 0 errors, 107 existing warnings, and 1 hint; `assembleDebug` and `assembleRelease` pass separately. Launcher generation is byte-for-byte idempotent, both generated shapes were image-inspected, and `aapt2` verified version 10009 plus the adaptive/monochrome layers and all color configurations in the packaged APKs. Actual Material and launcher appearance still requires physical-device verification.
+
+## 2026-12-24: Dictation audio continuity and explicit edit/selection behavior
+
+### Context
+
+Public 1.0.9 could lose the beginning of a phrase after a pause. Typing or deleting while the microphone stayed active could suppress the next partial or replace the manually edited composing word. The previous Issue #2.5 decision accepted edit-during-partial duplication as a limitation; the user has now explicitly chosen fresh-section behavior and safe selection replacement instead.
+
+### Decision
+
+- Split each recorder buffer into 40 ms / 640-sample decode chunks. An endpoint resets the decoder for the next chunk instead of discarding the unprocessed remainder of the current recorder buffer.
+- Tag decoder callbacks with a text generation. Resetting text increments the generation; the decoder applies transcript and native-stream resets at the next chunk boundary, with a queued reset when idle. Remaining audio in the current buffer continues in the fresh generation, and stale callbacks cannot contaminate it.
+- After typing, deletion, a batch edit, or an external cursor/selection change during recording, finish the visible provisional text and start a fresh dictation section at the cursor. The first fresh output finishes the manual composing region so the edited word is preserved.
+- This supersedes the former Issue #2.5 accepted limitation. Selection partials are intentionally suppressed. Only a completed non-blank segment replaces the selection; cancelling before that segment preserves the original selected text. Selection made after recording starts follows the same rule.
+- Keep the existing German language, 560 ms chunk, greedy decoding, endpoint, and two-thread defaults. Their accuracy/latency/CPU trade-offs require device benchmarks before change; no beam-search or larger-chunk default is claimed.
+
+### Consequences
+
+Version 1.0.10 / versionCode 10010 is a test candidate, not a published release. Selection replacement is intentionally destructive only for a completed segment. Actual recognition quality, latency, recorder behavior, and cancellation on a physical device remain unverified.
+
+### Verification
+
+The endpoint regression failed before the chunking fix and passes afterward. A mid-buffer reset regression also verifies that the remaining 640 samples are decoded after a native-stream/transcript reset and that only the fresh generation emits text. The complete suite passes: 248 tests, 0 failures, 0 errors, 0 skipped. `lintDebug` passes with 0 errors, 107 existing warnings, and 1 hint, with no issues in the changed review files. `assembleDebug` and `assembleRelease` pass separately with a 1536 MB Gradle heap and in-process Kotlin; `aapt2` verifies versionCode 10010 and versionName 1.0.10 in both APKs. The local release APK is unsigned, so no signed 1.0.10 artifact is claimed. Physical-device recognition, latency, selection/cancellation, and recorder behavior remain required.
+
+## 2026-12-24: Typing uses a mic-style session pause
+
+### Context
+
+The 1.0.10 test candidate still repeated dictated fragments after backspace, space, and digit input. A code-level regression demonstrated that the previous `resetText()` path could finish and emit old buffered text. Independently resetting text on every key also created a second interaction model beside the microphone session lifecycle. The user chose a mic-style automatic stop/start and clarified that manual typing must not be followed by late dictated text.
+
+### Decision
+
+- Manual input during `RECORDING` synchronously invalidates the session generation, stops the recorder, and discards the transcriber without emitting a final segment. Only the already visible provisional text is committed. The manager enters `PAUSED`, and LatinIME rejects partial callbacks unless recording and final callbacks unless the session can emit text.
+- Further input resets a 500 ms timer. Automatic resume uses the normal `startSession()` path. Manual mic start/cancel cancels the timer. Input during manual `FINALIZING` suppresses late output without automatic resume; input during loading cancels the pending start, and input during an automatic loading resume schedules a fresh pause.
+- Selection changes count as manual input. The original selection remains unchanged during the pause; only a completed segment in a fresh active session may replace it, never a partial result.
+- Remove the separate text generation, `resetText()`, and transcript reset. Session generation is the single stale-callback mechanism. Retain the independent 40 ms endpoint chunking fix.
+- `PAUSED` is yellow; the existing green ready and red recording/finishing indicator semantics remain unchanged. The 500 ms interaction debounce is independent of the acoustic model chunk size. Chunk size is fixed in each ONNX export and is not a runtime slider variable.
+- If the previous engine lease is still busy during automatic resume, retry while auto-paused. Actual model and microphone failures remain visible errors.
+
+### Consequences
+
+Version 1.0.11 / versionCode 10011 supersedes the distributed 1.0.10 test candidate; it is not a public release. Real `AudioRecord` stop/start behavior, rapid typing, selection handling, and vendor-HAL behavior still require physical-device verification.
+
+### Verification
+
+The complete suite passes: 252 tests, 0 failures, 0 errors, 0 skipped. Regressions cover backspace, space, digit input, late partial/final callbacks, selection before and during recording, manual finalizing, manual mic start/cancel, the 500 ms debounce, and retry while the engine lease is busy. `lintDebug` passes with 0 errors, 107 existing warnings, and 1 hint, with no issues in the changed review files. `assembleDebug` and `assembleRelease` pass separately with a 1536 MB Gradle heap and in-process Kotlin; `aapt2` verifies versionCode 10011 and versionName 1.0.11 in both APKs. The local release APK is unsigned, so no signed 1.0.11 artifact is claimed. Physical-device recognition, latency, and recorder restart behavior remain unverified.
+
+## 2026-12-25: Reset the keyboard word composer at dictation session start
+
+### Context
+
+The 1.0.11 test candidate duplicated manually typed words after automatic resume. Typing `abcd`, waiting for resume, and pressing space produced `abcdabcd `. Typing individual letters with a resume between them repeatedly inserted the accumulated word prefix. The 500 ms session logic was not the direct cause: starting a recording finished the editor's composing region but left HeliBoard's internal `WordComposer` populated. The next key or separator therefore committed the whole internal word after the already committed visible copy.
+
+### Decision
+
+Call `InputLogic.finishInput()` when entering `RECORDING`, before the existing `RichInputConnection.finishComposingText()` call. This resets the internal word composer, last-composed-word state, pending input handler, and space state. The existing connection call remains as a second boundary for composing regions not owned by the word composer. The 500 ms debounce, recorder lifecycle, session generation, and selection rules are unchanged.
+
+### Consequences
+
+Version 1.0.12 / versionCode 10012 supersedes the distributed 1.0.11 test candidate; it is not a public release. Automatic capitalization and real editor/IME behavior still require physical-device verification.
+
+### Verification
+
+Both new regressions failed before the fix: the space case produced `abcdabcd ` instead of `abcd `, and the repeated-resume case produced the accumulated duplicate prefixes instead of `abcd`. Both pass afterward, including input-connection consistency checks. The complete suite passes: 254 tests, 0 failures, 0 errors, 0 skipped. `lintDebug` passes with 0 errors, 107 existing warnings, and 1 hint, with no issues in the changed review files. `assembleDebug` and `assembleRelease` pass separately; `aapt2` verifies versionCode 10012 and versionName 1.0.12 in both APKs. The local release APK is unsigned, so no signed 1.0.12 artifact is claimed here. Physical-device behavior remains unverified.
+
+## 2026-12-25: Preserve native Nemotron punctuation across endpoints
+
+### Context
+
+Nemotron 3.5 provides punctuation and capitalization natively, including German, so a second punctuation model would add unnecessary complexity. Since sherpa-onnx 2.0.0, `OnlineRecognizer::GetResult` removes leading punctuation by default. Nemotron often emits a sentence-final mark only after the next sentence starts; an endpoint reset then turns that mark into leading punctuation in the next result, where it is discarded. Upstream issue #4361 and PR #4454 added the per-stream `keep_leading_punct` option in v2.0.4. CalmType uses that AAR version and its binary contains the option name, but the app did not enable it.
+
+### Decision
+
+Configure every Nemotron stream with `language` and `keep_leading_punct=1`. The option survives decoder resets and requires no additional model, download, or setting. When joining segments, attach leading sentence punctuation directly to the previous text instead of inserting a space before it. Misrecognized spoken-command variants remain a separate recognition issue and are not fuzzy-matched by this change.
+
+### Consequences
+
+Version 1.0.13 / versionCode 10013 is a test candidate, not a public release. Native punctuation quality and the exact behavior on the user's device still require physical verification.
+
+### Verification
+
+Three regressions failed before the fix: the stream option was absent and both segment tests produced `Satz .` instead of `Satz.`. All three pass afterward. The complete suite passes: 257 tests, 0 failures, 0 errors, 0 skipped. Signed CI verification is recorded in PR #6. Physical-device behavior remains unverified.

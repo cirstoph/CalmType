@@ -23,6 +23,7 @@ import java.util.Locale
 
 private const val TAG = DictationLogTags.MANAGER
 private const val MAX_RECORDING_MS = 3 * 60 * 1000L
+private const val AUTO_RESUME_DELAY_MS = 500L
 
 class DictationManager(
     private val context: Context,
@@ -37,6 +38,8 @@ class DictationManager(
     private val sessionState = DictationSessionState()
     private val micPress = MicPressTracker()
     private var maxDurationJob: Job? = null
+    private var autoResumeJob: Job? = null
+    private var autoPaused = false
     private val textAccumulator = DictationTextAccumulator()
     @Volatile private var modelLoad: CompletableDeferred<Boolean>? = null
     private var sessionEngineUse = false
@@ -44,6 +47,11 @@ class DictationManager(
 
     val isRecording: Boolean get() = sessionState.current == RecordingState.RECORDING
     val isModelReady: Boolean get() = engine != null
+
+    fun hasActiveSession(): Boolean = sessionState.current != RecordingState.IDLE
+    fun canEmitText(): Boolean = sessionState.current == RecordingState.RECORDING ||
+        sessionState.current == RecordingState.FINALIZING
+    fun isAutoPaused(): Boolean = autoPaused
 
     var onTranscriptionResult: ((String) -> Unit)? = null
     var onPartialResult: ((String) -> Unit)? = null
@@ -72,18 +80,17 @@ class DictationManager(
     }
 
     fun cancelRecording() {
-        if (sessionState.current == RecordingState.IDLE) return
-        generation++
-        maxDurationJob?.cancel()
-        maxDurationJob = null
-        recorder.onSamples = null
-        recorder.stop()
-        val transcriber = streaming
-        transcriber?.discard()
-        streaming = null
-        releaseSessionEngineAfter(transcriber)
+        if (sessionState.current == RecordingState.IDLE && !autoPaused) return
+        val wasIdle = sessionState.current == RecordingState.IDLE
+        cancelAutoResume()
+        autoPaused = false
+        if (!wasIdle) stopCurrentSession()
         onCancelled?.invoke()
-        resetState(releaseEngine = false)
+        if (wasIdle) {
+            onStateChanged?.invoke(RecordingState.IDLE)
+        } else {
+            resetState(releaseEngine = false)
+        }
     }
 
     fun pressRecord() {
@@ -100,14 +107,24 @@ class DictationManager(
         }
     }
 
-    private fun startSession() {
+    private fun startSession(fromAutoResume: Boolean = false) {
         if (!sessionState.beginLoading()) {
             showBusy()
             return
         }
+        if (!fromAutoResume) {
+            cancelAutoResume()
+            autoPaused = false
+        }
         if (!acquireSessionEngine()) {
-            resetState(releaseEngine = false)
-            showBusy()
+            if (fromAutoResume && autoPaused) {
+                sessionState.reset()
+                onStateChanged?.invoke(RecordingState.PAUSED)
+                scheduleAutoResume()
+            } else {
+                resetState(releaseEngine = false)
+                showBusy()
+            }
             return
         }
         generation++
@@ -162,6 +179,37 @@ class DictationManager(
     }
 
     fun refreshModelState() = preloadModel()
+
+    fun onUserInput() {
+        val state = sessionState.current
+        if (state == RecordingState.IDLE) {
+            if (autoPaused) scheduleAutoResume()
+            return
+        }
+        val resumeAutomatically = state == RecordingState.RECORDING || autoPaused
+        stopCurrentSession()
+        sessionState.reset()
+        if (state == RecordingState.RECORDING || state == RecordingState.FINALIZING) {
+            onRecordingFinished?.invoke()
+        }
+        if (resumeAutomatically) {
+            autoPaused = true
+            onStateChanged?.invoke(RecordingState.PAUSED)
+            scheduleAutoResume()
+        } else {
+            autoPaused = false
+            onStateChanged?.invoke(RecordingState.IDLE)
+        }
+    }
+
+    private fun scheduleAutoResume() {
+        autoResumeJob?.cancel()
+        autoResumeJob = scope.launch {
+            delay(AUTO_RESUME_DELAY_MS)
+            if (!autoPaused || sessionState.current != RecordingState.IDLE) return@launch
+            startSession(fromAutoResume = true)
+        }
+    }
 
     @Synchronized
     private fun loadModelAsync(): CompletableDeferred<Boolean> {
@@ -254,6 +302,8 @@ class DictationManager(
             return
         }
         AudioAndHapticFeedbackManager.getInstance().vibrateIfEnabled(50)
+        autoPaused = false
+        autoResumeJob = null
         onStateChanged?.invoke(RecordingState.RECORDING)
         armMaxDuration()
     }
@@ -343,7 +393,26 @@ class DictationManager(
         DictationEngineUse.release()
     }
 
+    private fun cancelAutoResume() {
+        autoResumeJob?.cancel()
+        autoResumeJob = null
+    }
+
+    private fun stopCurrentSession() {
+        generation++
+        maxDurationJob?.cancel()
+        maxDurationJob = null
+        recorder.onSamples = null
+        recorder.stop()
+        val transcriber = streaming
+        transcriber?.discard()
+        streaming = null
+        releaseSessionEngineAfter(transcriber)
+    }
+
     private fun resetState(releaseEngine: Boolean = true) {
+        cancelAutoResume()
+        autoPaused = false
         val wasIdle = sessionState.current == RecordingState.IDLE
         sessionState.reset()
         if (releaseEngine) releaseSessionEngine()
@@ -351,14 +420,9 @@ class DictationManager(
     }
 
     fun release() {
-        generation++
-        maxDurationJob?.cancel()
-        recorder.onSamples = null
-        recorder.stop()
-        val transcriber = streaming
-        transcriber?.discard()
-        streaming = null
-        releaseSessionEngineAfter(transcriber)
+        cancelAutoResume()
+        autoPaused = false
+        stopCurrentSession()
         sessionState.reset()
         scope.cancel()
     }

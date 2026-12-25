@@ -21,7 +21,9 @@ import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.dictation.DictationEditGuard
+import helium314.keyboard.latin.dictation.DictationManager
 import helium314.keyboard.latin.dictation.DictationSessionState
+import helium314.keyboard.latin.dictation.RecordingState
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.inputlogic.SpaceState
 import helium314.keyboard.latin.settings.Settings
@@ -64,15 +66,14 @@ class InputLogicTest {
         get() = LatinIME::class.java.getDeclaredField("mDictationEditGuard").apply {
             isAccessible = true
         }.get(latinIME) as DictationEditGuard
+    private val dictationManager: DictationManager
+        get() = LatinIME::class.java.getDeclaredField("mDictationManager").apply {
+            isAccessible = true
+        }.get(latinIME) as DictationManager
     private val dictationSessionState: DictationSessionState
-        get() {
-            val manager = LatinIME::class.java.getDeclaredField("mDictationManager").apply {
-                isAccessible = true
-            }.get(latinIME)!!
-            return manager.javaClass.getDeclaredField("sessionState").apply {
-                isAccessible = true
-            }.get(manager) as DictationSessionState
-        }
+        get() = DictationManager::class.java.getDeclaredField("sessionState").apply {
+            isAccessible = true
+        }.get(dictationManager) as DictationSessionState
     private val composerReader = InputLogic::class.java.getDeclaredField("mWordComposer").apply { isAccessible = true }
     private val composer get() = composerReader.get(inputLogic) as WordComposer
     private val spaceStateReader = InputLogic::class.java.getDeclaredField("mSpaceState").apply { isAccessible = true }
@@ -746,6 +747,197 @@ class InputLogicTest {
         assertEquals("/48", InputLogic.getInlineEmojiSearchString("2606:127.0.0.1::/48")) // do we want this?
     }
 
+    @Test fun `backspace during dictation blocks late output until fresh session`() {
+        reset()
+        setText("")
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            dictationManager.onPartialResult?.invoke("Eins")
+            assertEquals("Eins", text)
+
+            functionalKeyPress(KeyCode.DELETE)
+            assertEquals("Ein", text)
+            assertTrue(dictationManager.isAutoPaused())
+            dictationManager.onPartialResult?.invoke("zwei")
+            dictationManager.onTranscriptionResult?.invoke("drei")
+            assertEquals("Ein", text)
+
+            assertTrue(state.beginLoading())
+            assertTrue(state.beginRecording())
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            dictationManager.onPartialResult?.invoke("zwei")
+            assertEquals("Ein zwei", text)
+        } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
+    @Test fun `space and digit during dictation do not repeat late text`() {
+        reset()
+        setText("")
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            dictationManager.onTranscriptionResult?.invoke("Eins zwei drei")
+
+            input(' ')
+            assertEquals("Eins zwei drei ", text)
+            assertTrue(dictationManager.isAutoPaused())
+            dictationManager.onPartialResult?.invoke("vier")
+            dictationManager.onTranscriptionResult?.invoke("vier")
+            assertEquals("Eins zwei drei ", text)
+
+            input('4')
+            assertEquals("Eins zwei drei 4", text)
+            dictationManager.onPartialResult?.invoke("4")
+            dictationManager.onTranscriptionResult?.invoke("4")
+            assertEquals("Eins zwei drei 4", text)
+        } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
+    @Test fun `backspace followed by digit does not repeat dictation or digit`() {
+        reset()
+        setText("")
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            dictationManager.onTranscriptionResult?.invoke("Eins zwei drei")
+
+            functionalKeyPress(KeyCode.DELETE)
+            input('4')
+            assertEquals("Eins zwei dre4", text)
+            dictationManager.onPartialResult?.invoke("dre")
+            dictationManager.onTranscriptionResult?.invoke("4")
+            assertEquals("Eins zwei dre4", text)
+        } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
+    @Test fun `space after auto resume does not recommit typed word`() {
+        reset()
+        setText("")
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            chainInput("abcd")
+            assertEquals("abcd", text)
+            assertTrue(dictationManager.isAutoPaused())
+
+            resumeDictation(state)
+            inputDuringDictation(' ')
+
+            assertEquals("abcd ", text)
+            checkConnectionConsistency()
+        } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
+    @Test fun `typing with auto resume pauses does not recommit word composer`() {
+        reset()
+        setText("")
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            "abcd".forEachIndexed { index, char ->
+                inputDuringDictation(char)
+                if (index < 3) resumeDictation(state)
+            }
+
+            assertEquals("abcd", text)
+            checkConnectionConsistency()
+        } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
+    @Test fun `selection is replaced only by final dictation segment`() {
+        reset()
+        setText("alter Text")
+        setCursorPosition(0, text.length)
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            dictationManager.onPartialResult?.invoke("besser")
+
+            assertEquals("alter Text", text)
+            assertEquals("alter Text", selectedText)
+            dictationManager.onTranscriptionResult?.invoke("besser")
+            assertEquals("besser", text)
+        } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
+    @Test fun `selection made during dictation is replaced only in the fresh session`() {
+        reset()
+        setText("das ist alt")
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            setCursorPosition(8, text.length)
+            dictationManager.onPartialResult?.invoke("neu")
+            dictationManager.onTranscriptionResult?.invoke("neu")
+
+            assertEquals("das ist alt", text)
+            assertEquals("alt", selectedText)
+            assertTrue(dictationManager.isAutoPaused())
+
+            assertTrue(state.beginLoading())
+            assertTrue(state.beginRecording())
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            dictationManager.onTranscriptionResult?.invoke("neu")
+            assertEquals("das ist neu", text)
+        } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
+    @Test fun `cancelling selection dictation preserves original text`() {
+        reset()
+        setText("alter Text")
+        setCursorPosition(0, text.length)
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            dictationManager.onPartialResult?.invoke("besser")
+            dictationManager.onCancelled?.invoke()
+
+            assertEquals("alter Text", text)
+            assertEquals("alter Text", selectedText)
+        } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
     @Test fun `belated selection update does not latch dictation edit guard`() {
         reset()
         setText("hallo")
@@ -768,7 +960,7 @@ class InputLogicTest {
         assertTrue(editGuard.isUserEdit(" hal"))
     }
 
-    @Test fun `external selection update while recording latches without partial`() {
+    @Test fun `external selection update while recording pauses dictation`() {
         reset()
         setText("hallo")
         val state = dictationSessionState
@@ -779,8 +971,10 @@ class InputLogicTest {
         try {
             latinIME.onUpdateSelection(5, 5, 3, 3, -1, -1)
 
-            assertTrue(editGuard.isUserEdit(""))
+            assertFalse(editGuard.isUserEdit(""))
+            assertTrue(dictationManager.isAutoPaused())
         } finally {
+            dictationManager.cancelRecording()
             state.reset()
         }
     }
@@ -813,9 +1007,20 @@ class InputLogicTest {
         setText("") // (re)sets selection and composing word
     }
 
+    private fun resumeDictation(state: DictationSessionState) {
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+    }
+
     private fun chainInput(text: String) = text.forEach { input(it.code) }
 
     private fun input(char: Char) = input(char.code)
+
+    private fun inputDuringDictation(char: Char) {
+        latinIME.onEvent(Event.createEventForCodePointFromUnknownSource(char.code))
+        handleMessages()
+    }
 
     private fun input(codePoint: Int) {
         require(codePoint > 0) { "not a codePoint: $codePoint" }

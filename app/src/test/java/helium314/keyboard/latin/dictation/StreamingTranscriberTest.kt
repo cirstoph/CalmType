@@ -30,6 +30,36 @@ class StreamingTranscriberTest {
         assertTrue(engine.stream.released)
     }
 
+    @Test fun audioAfterEndpointInSameBufferIsDecoded() = runBlocking {
+        val engine = FakeEngine()
+        val chunkSizes = mutableListOf<Int>()
+        var samplesAfterReset = 0
+        val segments = mutableListOf<Pair<String, String>>()
+        engine.acceptImpl = { samples ->
+            chunkSizes += samples.size
+            if (engine.resetCount == 0) {
+                DictationStreamUpdate("eins", true)
+            } else {
+                samplesAfterReset += samples.size
+                DictationStreamUpdate("", false)
+            }
+        }
+        engine.finishImpl = { if (samplesAfterReset > 0) "zwei" else "" }
+        val transcriber = transcriber(
+            engine,
+            livePartials = false,
+            onSegment = { full, delta -> segments += full to delta },
+        )
+
+        transcriber.feed(FloatArray(1280))
+        transcriber.finish()
+        withTimeout(5_000) { transcriber.completion.await() }
+
+        assertEquals(listOf(640, 640), chunkSizes)
+        assertEquals(640, samplesAfterReset)
+        assertEquals(listOf("eins" to "eins", "eins zwei" to " zwei"), segments)
+    }
+
     @Test fun finishCommitsRemainingTextAndReleasesStream() = runBlocking {
         val engine = FakeEngine()
         val segment = CompletableDeferred<Pair<String, String>>()

@@ -342,3 +342,21 @@ Version 1.0.12 / versionCode 10012 supersedes the distributed 1.0.11 test candid
 ### Verification
 
 Both new regressions failed before the fix: the space case produced `abcdabcd ` instead of `abcd `, and the repeated-resume case produced the accumulated duplicate prefixes instead of `abcd`. Both pass afterward, including input-connection consistency checks. The complete suite passes: 254 tests, 0 failures, 0 errors, 0 skipped. `lintDebug` passes with 0 errors, 107 existing warnings, and 1 hint, with no issues in the changed review files. `assembleDebug` and `assembleRelease` pass separately; `aapt2` verifies versionCode 10012 and versionName 1.0.12 in both APKs. The local release APK is unsigned, so no signed 1.0.12 artifact is claimed here. Physical-device behavior remains unverified.
+
+## 2026-12-25: Preserve native Nemotron punctuation across endpoints
+
+### Context
+
+Nemotron 3.5 provides punctuation and capitalization natively, including German, so a second punctuation model would add unnecessary complexity. Since sherpa-onnx 2.0.0, `OnlineRecognizer::GetResult` removes leading punctuation by default. Nemotron often emits a sentence-final mark only after the next sentence starts; an endpoint reset then turns that mark into leading punctuation in the next result, where it is discarded. Upstream issue #4361 and PR #4454 added the per-stream `keep_leading_punct` option in v2.0.4. CalmType uses that AAR version and its binary contains the option name, but the app did not enable it.
+
+### Decision
+
+Configure every Nemotron stream with `language` and `keep_leading_punct=1`. The option survives decoder resets and requires no additional model, download, or setting. When joining segments, attach leading sentence punctuation directly to the previous text instead of inserting a space before it. Misrecognized spoken-command variants remain a separate recognition issue and are not fuzzy-matched by this change.
+
+### Consequences
+
+Version 1.0.13 / versionCode 10013 is a test candidate, not a public release. Native punctuation quality and the exact behavior on the user's device still require physical verification.
+
+### Verification
+
+Three regressions failed before the fix: the stream option was absent and both segment tests produced `Satz .` instead of `Satz.`. All three pass afterward. The complete suite passes: 257 tests, 0 failures, 0 errors, 0 skipped. Signed CI verification is recorded in PR #6. Physical-device behavior remains unverified.

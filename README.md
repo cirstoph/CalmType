@@ -15,6 +15,8 @@ Provisional text appears at the cursor while speaking. Manual input immediately 
 
 **Mic indicator:** yellow = model unavailable/loading or typing pause, green = ready, red = listening or finishing the current stream.
 
+**Punctuation:** Nemotron provides punctuation and capitalization natively. CalmType preserves sentence-final marks across endpoint resets and attaches them to the previous segment. Recognition quality depends on audio and model; spoken commands must be recognized as the exact command words.
+
 **Dictation language:** choose Auto, the current keyboard language, or a fixed locale. 32 locales are ready to use; 8 adaptation-ready locales are shown but disabled because they require model fine-tuning. If the keyboard locale is unavailable, Auto is used.
 
 UI text follows the Android system language. The initial German QWERTZ keyboard and German dictation defaults are independent of that UI language; keyboard language/layout is chosen during onboarding, and both can be changed in Settings.

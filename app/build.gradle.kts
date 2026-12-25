@@ -33,8 +33,8 @@ android {
         applicationId = "app.calmtype.keyboard"
         minSdk = 21
         targetSdk = 35
-        versionCode = 10012
-        versionName = "1.0.12"
+        versionCode = 10013
+        versionName = "1.0.13"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))

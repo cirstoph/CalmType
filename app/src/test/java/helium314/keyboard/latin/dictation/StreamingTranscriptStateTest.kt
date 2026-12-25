@@ -37,6 +37,16 @@ class StreamingTranscriptStateTest {
         assertEquals("Hallo.", state.partial(""))
     }
 
+    @Test fun leadingPunctuationIsCommittedWithPreviousSegment() {
+        val state = state()
+        val first = state.completeSegment("erster Satz")
+        val second = state.completeSegment(". zweiter Satz")
+
+        assertEquals("Erster Satz", first?.fullText)
+        assertEquals("Erster Satz. Zweiter Satz", second?.fullText)
+        assertEquals(". Zweiter Satz", second?.delta)
+    }
+
     @Test fun newPartialUsesCommittedPrefix() {
         val state = state()
         state.completeSegment("dies ist ein Test.")

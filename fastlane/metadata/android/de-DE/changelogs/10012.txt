@@ -1,0 +1,1 @@
+Korrigiert doppelt eingefügte Wörter nach dem automatischen Fortsetzen des Diktats. Beim Start einer Diktat-Session werden nun der interne Wortpuffer der Tastatur und der Compose-Bereich des Editors gemeinsam zurückgesetzt.

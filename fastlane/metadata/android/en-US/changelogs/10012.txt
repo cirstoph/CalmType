@@ -1,0 +1,1 @@
+Fixed typed words being inserted again after dictation automatically resumed. The keyboard's internal composing state is now reset together with the editor's composing region when a dictation session starts.

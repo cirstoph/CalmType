@@ -641,6 +641,7 @@ public class LatinIME extends InputMethodService implements
             if (state == RecordingState.RECORDING) {
                 // a word the user was typing must not be overwritten by the dictated text
                 mDictationReplaceSelection = hasDictationSelection();
+                mInputLogic.finishInput();
                 mInputLogic.mConnection.finishComposingText();
                 mDictationPrefixDirty = true;
                 mDictationHasOutput = false;

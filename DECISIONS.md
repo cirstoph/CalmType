@@ -324,3 +324,21 @@ Version 1.0.11 / versionCode 10011 supersedes the distributed 1.0.10 test candid
 ### Verification
 
 The complete suite passes: 252 tests, 0 failures, 0 errors, 0 skipped. Regressions cover backspace, space, digit input, late partial/final callbacks, selection before and during recording, manual finalizing, manual mic start/cancel, the 500 ms debounce, and retry while the engine lease is busy. `lintDebug` passes with 0 errors, 107 existing warnings, and 1 hint, with no issues in the changed review files. `assembleDebug` and `assembleRelease` pass separately with a 1536 MB Gradle heap and in-process Kotlin; `aapt2` verifies versionCode 10011 and versionName 1.0.11 in both APKs. The local release APK is unsigned, so no signed 1.0.11 artifact is claimed. Physical-device recognition, latency, and recorder restart behavior remain unverified.
+
+## 2026-12-25: Reset the keyboard word composer at dictation session start
+
+### Context
+
+The 1.0.11 test candidate duplicated manually typed words after automatic resume. Typing `abcd`, waiting for resume, and pressing space produced `abcdabcd `. Typing individual letters with a resume between them repeatedly inserted the accumulated word prefix. The 500 ms session logic was not the direct cause: starting a recording finished the editor's composing region but left HeliBoard's internal `WordComposer` populated. The next key or separator therefore committed the whole internal word after the already committed visible copy.
+
+### Decision
+
+Call `InputLogic.finishInput()` when entering `RECORDING`, before the existing `RichInputConnection.finishComposingText()` call. This resets the internal word composer, last-composed-word state, pending input handler, and space state. The existing connection call remains as a second boundary for composing regions not owned by the word composer. The 500 ms debounce, recorder lifecycle, session generation, and selection rules are unchanged.
+
+### Consequences
+
+Version 1.0.12 / versionCode 10012 supersedes the distributed 1.0.11 test candidate; it is not a public release. Automatic capitalization and real editor/IME behavior still require physical-device verification.
+
+### Verification
+
+Both new regressions failed before the fix: the space case produced `abcdabcd ` instead of `abcd `, and the repeated-resume case produced the accumulated duplicate prefixes instead of `abcd`. Both pass afterward, including input-connection consistency checks. The complete suite passes: 254 tests, 0 failures, 0 errors, 0 skipped. `lintDebug` passes with 0 errors, 107 existing warnings, and 1 hint, with no issues in the changed review files. `assembleDebug` and `assembleRelease` pass separately; `aapt2` verifies versionCode 10012 and versionName 1.0.12 in both APKs. The local release APK is unsigned, so no signed 1.0.12 artifact is claimed here. Physical-device behavior remains unverified.

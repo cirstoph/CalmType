@@ -826,6 +826,50 @@ class InputLogicTest {
         }
     }
 
+    @Test fun `space after auto resume does not recommit typed word`() {
+        reset()
+        setText("")
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            chainInput("abcd")
+            assertEquals("abcd", text)
+            assertTrue(dictationManager.isAutoPaused())
+
+            resumeDictation(state)
+            inputDuringDictation(' ')
+
+            assertEquals("abcd ", text)
+            checkConnectionConsistency()
+        } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
+    @Test fun `typing with auto resume pauses does not recommit word composer`() {
+        reset()
+        setText("")
+        val state = dictationSessionState
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        try {
+            dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+            "abcd".forEachIndexed { index, char ->
+                inputDuringDictation(char)
+                if (index < 3) resumeDictation(state)
+            }
+
+            assertEquals("abcd", text)
+            checkConnectionConsistency()
+        } finally {
+            dictationManager.cancelRecording()
+            state.reset()
+        }
+    }
+
     @Test fun `selection is replaced only by final dictation segment`() {
         reset()
         setText("alter Text")
@@ -963,9 +1007,20 @@ class InputLogicTest {
         setText("") // (re)sets selection and composing word
     }
 
+    private fun resumeDictation(state: DictationSessionState) {
+        assertTrue(state.beginLoading())
+        assertTrue(state.beginRecording())
+        dictationManager.onStateChanged?.invoke(RecordingState.RECORDING)
+    }
+
     private fun chainInput(text: String) = text.forEach { input(it.code) }
 
     private fun input(char: Char) = input(char.code)
+
+    private fun inputDuringDictation(char: Char) {
+        latinIME.onEvent(Event.createEventForCodePointFromUnknownSource(char.code))
+        handleMessages()
+    }
 
     private fun input(codePoint: Int) {
         require(codePoint > 0) { "not a codePoint: $codePoint" }
